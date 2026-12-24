@@ -1,5 +1,4 @@
-import { GIANT, huntRule } from './enemies.js';
-import { SLAM } from './game.js';
+import { huntRule, slamRule } from './enemies.js';
 
 // Render poses use simulation time. They never move a collision body or run while paused.
 export function enemyMotion(enemy, time, reduced = false) {
@@ -16,7 +15,7 @@ export function enemyMotion(enemy, time, reduced = false) {
     return { sy: 1 - .06 * settle };
   }
   if (enemy.slam) {
-    const rule = enemy.elite ? SLAM : GIANT;
+    const rule = slamRule(enemy);
     if (!enemy.slam.hit) {
       const tension = Math.min(1, enemy.slam.age / rule.windup) ** 2;
       return { sy: 1 + .07 * tension, tilt: -.08 * tension };

@@ -46,7 +46,18 @@ export function bossHealthTrail(boss, time, reduced = false) {
   }, 0);
   return Math.min(boss.maxHp, hp + loss);
 }
-export const HURT_LABELS = { contact: '접촉', hunt: '사냥개 돌진', spore: '포자', slam: '내려찍기', charge: '군주 돌진', thorns: '가시' };
+// Everything that can wound: its name in the fight, its name afterwards, and
+// what to try next time. The run counts damage under the same keys.
+export const WOUNDS = {
+  contact: { label: '접촉', name: '적과 부딪힘', tip: '적의 무리 한가운데보다 가장자리를 따라 이동해 보세요.' },
+  hunt: { label: '사냥개 돌진', name: '사냥개의 돌진', tip: '사냥개가 몸을 낮추면 달려오는 방향의 옆으로 피하세요.' },
+  spore: { label: '포자', name: '버섯의 포자', tip: '버섯이 남긴 포자 원은 잠시 기다렸다 지나가세요.' },
+  slam: { label: '내려찍기', name: '거인의 내려찍기', tip: '내려찍기 전에 원 밖으로 빠져나오고, 멈춘 거인의 빈틈을 노려보세요.' },
+  charge: { label: '군주 돌진', name: '군주의 돌진', tip: '군주의 돌진 방향 옆으로 이동해 공격 뒤 빈틈을 노려보세요.' },
+  thorns: { label: '가시', name: '군주의 가시', tip: '가시 사이의 빈 공간으로 조금씩 이동해 보세요.' },
+  quake: { label: '군주 내려찍기', name: '군주의 내려찍기', tip: '군주의 원이 차오르기 전에 원 밖으로 빠져나오세요.' }
+};
+export const noWounds = () => Object.fromEntries(Object.keys(WOUNDS).map(kind => [kind, 0]));
 
 // Only actual HP loss creates this record. No collision, timing or RNG changes.
 export function recordPlayerImpact(game, beforeHp, source, origin) {
@@ -66,7 +77,7 @@ export function hurtFeedback(game, reduced = false) {
   const loss = Math.max(0, 1 - Math.max(0, age - .2) / .55);
   return {
     ...hit, age, fade,
-    label: HURT_LABELS[hit.source] ?? '피격',
+    label: WOUNDS[hit.source].label,
     trailHp: reduced ? p.hp : Math.max(p.hp, Math.min(p.maxHp, p.hp + Math.max(0, hit.beforeHp - p.hp) * loss)),
     pose: recoil ? { x: hit.angle === null ? 0 : -Math.cos(hit.angle) * strength * recoil,
       y: hit.angle === null ? 0 : -Math.sin(hit.angle) * strength * .6 * recoil,

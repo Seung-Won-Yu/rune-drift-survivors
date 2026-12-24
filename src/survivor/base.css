@@ -6,7 +6,7 @@
 html, body { width: 100%; height: 100%; margin: 0; }
 html { color-scheme: dark; -webkit-tap-highlight-color: transparent; }
 button, summary, label, select { touch-action: manipulation; }
-body { margin: 0; overflow: hidden; background: #06100e; }
+body { overflow: hidden; background: #06100e; }
 button { color: inherit; font: inherit; cursor: pointer; }
 ::selection { color: #06100e; background: #75ddd2; }
 button:focus-visible { outline: 3px solid #ffe5b3; outline-offset: 4px; }
@@ -28,14 +28,13 @@ button:focus-visible { outline: 3px solid #ffe5b3; outline-offset: 4px; }
   padding: 36px;
   animation: panel-in .22s ease-out;
 }
-.eyebrow { line-height: 1; font-weight: 800; letter-spacing: .2em; margin: 0 0 13px; }
+.eyebrow { line-height: 1; margin: 0 0 13px; }
 .panel h1 { font-size: clamp(26px,4vw,42px); margin: 0 0 13px; }
 .panel-lead { font-size: 14px; margin: 0; max-width: 420px; }
 .primary, .secondary { padding: 13px 20px; font-size: 14px; font-weight: 750; }
 .panel-actions { display: flex; gap: 10px; margin-top: 25px; }
 .panel-actions > .primary { flex: 1; }
 .controls-note { text-align: center; line-height: 1.8; }
-.controls-note kbd { font-family: inherit; color: #d2deca; padding: 2px 5px; border: 1px solid #8a9f7b4a; border-radius: 3px; margin: 0 2px; }
 .panel.is-compact { max-width: 480px; }
 .panel.is-compact h1 { word-break: keep-all; text-wrap: balance; }
 @media (max-width: 680px) {
@@ -55,10 +54,10 @@ button:focus-visible { outline: 3px solid #ffe5b3; outline-offset: 4px; }
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
 .camp-records, .battle-record { margin-top: 18px; border-top: 1px solid var(--line); font-size: 12px; }
-.camp-records summary, .battle-record summary { cursor: pointer; padding: 16px 0; min-height: 44px; box-sizing: border-box; }
+.camp-records summary, .battle-record summary { cursor: pointer; padding: 16px 0; min-height: 44px; }
 .next-goal { border-radius: 10px; padding: 10px 14px; background: #1b2d3c99; margin: 4px 0 12px; }
 .discoveries { display: flex; flex-wrap: wrap; gap: 6px; }
-.discoveries span { font-size: 10px; border: 1px dashed #9baa9140; padding: 6px; border-radius: 4px; }
+.discoveries span { font-size: 11px; border: 1px dashed #9baa9140; }
 .discoveries .found { border-style: solid; }
 .run-history { list-style: none; padding: 0; margin: 14px 0 0; }
 .run-history li { display: flex; justify-content: space-between; gap: 10px; padding: 8px 0; border-top: 1px solid #b9c3a21a; color: #b9c9b6; }
@@ -97,20 +96,10 @@ button:focus-visible { outline: 3px solid #ffe5b3; outline-offset: 4px; }
   background: #071916b8;
   backdrop-filter: blur(7px);
 }
-.overlay[data-screen='prepare']::before,
-.overlay[data-screen='codex']::before {
-  content: '';
-  position: absolute;
-  inset: 14px;
-  border: 1px solid #e5c58832;
-  pointer-events: none;
-}
-.panel { --gold: #88602f; border: 1px solid #a6966e; border-radius: 3px; scrollbar-color: #9d947a66 transparent; }
-.panel::before { content: ""; position: absolute; top: 0; width: 48px; height: 4px; left: 36px; background: #816640; }
+.panel { border: 1px solid var(--ui-rim); border-radius: 3px; scrollbar-color: #9d947a66 transparent; }
 .panel h1, .panel h2, .camp-stage-caption strong, .upgrade-card > strong, .codex-card > strong { font-weight: 700; letter-spacing: -.045em; }
 .panel h1 { line-height: 1.4; }
 .panel.is-loading { width: min(480px,100%); text-align: center; }
-.panel button:focus-visible { outline: 3px solid #b96b24; outline-offset: 3px; }
 .primary {
   width: 100%;
   min-height: 52px;
@@ -120,16 +109,13 @@ button:focus-visible { outline: 3px solid #ffe5b3; outline-offset: 4px; }
   transition: background .15s, box-shadow .15s, transform .15s;
 }
 .primary:active { transform: translateY(2px); }
-.panel .secondary:hover:not(:disabled) { background: #d8cfb3; border-color: #7f865c; }
-.panel .secondary[aria-pressed='true'] { color: #243b2b; }
 .health-meta { align-items: center; margin-bottom: 9px; gap: 9px; }
 .icon-button { display: grid; place-items: center; box-shadow: inset 0 0 0 3px #24433460; }
 @media (max-width: 1000px) {
   .overlay { padding: 22px; }
 }
 @media (max-width: 680px) {
-  .overlay { align-items: safe center; padding: 12px; }
-  .overlay[data-screen='prepare']::before, .overlay[data-screen='codex']::before { inset: 6px; }
+  .overlay { padding: 12px; }
   .panel { padding: 22px 18px; border-radius: 2px; }
 }
 @media (max-height: 570px) and (orientation: landscape) {
@@ -159,8 +145,8 @@ button:focus-visible { outline: 3px solid #ffe5b3; outline-offset: 4px; }
 }
 .earned-tokens li { min-width: 0; white-space: normal; animation: reward-arrive .28s ease-out backwards; animation-delay: var(--reveal); }
 .earned-tokens small { display: block; }
-.earned-tokens li > strong { display: block; color: #36503b; font-size: 12px; line-height: 1.6; }
-.earned-tokens strong span { white-space: nowrap; color: #6b624a; font-size: 10px; font-weight: 400; }
+.earned-tokens li > strong { display: block; color: var(--ui-ink); font-size: 12px; line-height: 1.6; }
+.earned-tokens strong span { white-space: nowrap; color: var(--ui-muted); font-size: 11px; font-weight: 400; }
 @media (max-width: 680px) {
   .earned-tokens li > strong { font-size: 11px; }
 }
@@ -180,15 +166,14 @@ button:focus-visible { outline: 3px solid #ffe5b3; outline-offset: 4px; }
   color: var(--paper-ink);
   text-align: left;
 }
-.earned-reward:is(:hover,:focus-visible) { background: #d0d5b655; }
-.earned-reward:focus-visible { outline: 2px solid #53704c; outline-offset: -2px; }
+.earned-reward:focus-visible { outline-offset: -2px; }
 .earned-reward-art { display: grid; place-items: center; }
 .earned-reward-art > svg { width: 36px; height: 36px; }
 .earned-reward-copy { display: grid; gap: 3px; min-width: 0; }
-.earned-reward-copy small { color: #68694c; font-size: 9px; }
-.earned-reward-copy strong { color: #314f3e; font-size: 13px; font-weight: 650; }
-.earned-reward-copy > span { color: #626549; font-size: 10px; line-height: 1.6; overflow-wrap: anywhere; }
-.earned-reward-link { color: #466148; font-size: 10px; white-space: nowrap; }
+.earned-reward-copy small { color: var(--ui-muted); font-size: 11px; }
+.earned-reward-copy strong { color: var(--ui-ink); font-size: 13px; font-weight: 650; }
+.earned-reward-copy > span { color: var(--ui-muted); font-size: 11px; line-height: 1.6; overflow-wrap: anywhere; }
+.earned-reward-link { color: var(--ui-cold); font-size: 11px; white-space: nowrap; }
 @media (max-width: 680px) {
   .earned-reward { grid-template-columns: 32px minmax(0,1fr) auto; gap: 8px; padding-block: 10px; }
   .earned-reward-art > svg { width: 30px; height: 30px; }
@@ -207,12 +192,10 @@ button, select, input { font-family: var(--ui-font); }
   background: var(--ui-amber);
   border-color: #ffe1a3;
   box-shadow: 0 3px #956939;
-  font-family: var(--ui-font);
   font-weight: 850;
 }
 .panel .primary:hover { background: #ffd694; }
 .panel .secondary:hover { background: #354f62; }
-.panel .controls-note kbd { color: var(--ui-muted); border-color: var(--ui-rim); }
 .panel .field-section-heading :is(h2,span) { color: var(--ui-muted); }
 .panel .rank-marks i { background: #839faf30; }
 .panel .rank-marks .is-filled { background: var(--ui-amber); }
@@ -220,17 +203,13 @@ button, select, input { font-family: var(--ui-font); }
 :root {
   --ink: #f3ead5;
   --muted: #bac7b9;
-  --panel: #16261ef2;
   --line: #bdc4a52b;
   --gold: #e9bd78;
-  --mint: #91d9ba;
   color: var(--ink);
   background: #253d2d;
   font-synthesis: none;
   font-variant-numeric: tabular-nums;
   text-rendering: geometricPrecision;
-  --pine: #102b28;
-  --brass: #a07942;
   --run-danger: #ffc0a2;
   --run-space: 16px;
   --display: 'Ash Interface','Ash Interface Extra','Apple SD Gothic Neo',system-ui,sans-serif;
@@ -243,14 +222,11 @@ button, select, input { font-family: var(--ui-font); }
   --ui-rim: #7d9aaf55;
   --ui-amber: #f1bf71;
   --ui-cold: #9cd9d2;
-  --ui-shadow: #07101ae6;
-  --paper: #152331;
   --paper-ink: var(--ui-ink);
   --paper-muted: var(--ui-muted);
   --paper-note: var(--ui-muted);
   --run-ink: var(--ui-ink);
   --run-muted: var(--ui-muted);
-  --run-surface: #152331;
   --run-raised: var(--ui-raised);
   --run-edge: var(--ui-rim);
   --run-gold: var(--ui-amber);
@@ -295,7 +271,6 @@ button, select, input { font-family: var(--ui-font); }
 }
 @keyframes panel-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
 @keyframes camp-breath { 0%,100% { transform: translateY(0) scaleY(1); } 50% { transform: translateY(-2px) scaleY(1.012); } }
-@keyframes companion-arrival { from { opacity: 0; transform: translateX(-5px); } to { opacity: 1; transform: none; } }
 @keyframes reward-arrive { from { opacity: .3; transform: translateY(5px); } to { opacity: 1; transform: none; } }
 @keyframes card-arrive { from { opacity: 0; transform: translateY(18px) scale(.97); } }
 @keyframes hero-return { from { opacity: 0; transform: translateX(24px); } }

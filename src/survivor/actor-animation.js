@@ -1,7 +1,6 @@
-import { GIANT, huntRule } from './enemies.js';
-import { SLAM } from './game.js';
+import { huntRule, slamRule } from './enemies.js';
 import { IMPACT_LIFE } from './impact.js';
-import { BOSS } from './boss.js';
+import { BOSS, strikeEnd } from './boss.js';
 import { bladeMotion } from './blade-chain.js';
 
 const step = (progress, count) => Math.max(0, Math.min(count - 1, Math.floor(progress * count)));
@@ -55,7 +54,7 @@ export function creatureFrame(enemy, time, reduced = false) {
     return reduced ? 15 : 13 + step((age - rule.windup - rule.duration) / rule.recovery, 3);
   }
   if (enemy.slam) {
-    const rule = enemy.elite ? SLAM : GIANT;
+    const rule = slamRule(enemy);
     if (!enemy.slam.hit) return reduced ? 10 : 8 + step(enemy.slam.age / rule.windup, 3);
     return reduced ? 11 : 11 + step((enemy.slam.age - rule.windup) / rule.recovery, 5);
   }
@@ -78,8 +77,10 @@ export function bossFrame(enemy, time, reduced = false) {
       return reduced ? 11 : 10 + step((age - BOSS.windup - BOSS.chargeDuration) / BOSS.recovery, 2);
     }
     if (!pattern.fired || age < BOSS.windup) return reduced ? 13 : 12 + step(age / BOSS.windup, 2);
-    if (age < BOSS.windup + .12) return 14;
-    return reduced ? 16 : 15 + step((age - BOSS.windup - .12) / (BOSS.recovery - .12), 2);
+    // Every circle that comes down shows the blow; rest is drawn only as it begins.
+    const landed = strikeEnd(pattern) + .12;
+    if (age < landed) return 14;
+    return reduced ? 16 : 15 + step((age - landed) / (BOSS.recovery - .12), 2);
   }
   const hitAge = enemy.impact ? time - enemy.impact.at : IMPACT_LIFE;
   if (hitAge >= 0 && hitAge < IMPACT_LIFE) return reduced ? 19 : 19 + step(hitAge / IMPACT_LIFE, 2);

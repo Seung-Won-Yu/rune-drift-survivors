@@ -1,4 +1,4 @@
-import { SPORE, HOUND, GIANT, sporeRule, huntRule } from './enemies.js';
+import { GIANT, sporeRule, huntRule } from './enemies.js';
 import { trackedEncounter, encounterDistance } from './encounters.js';
 // Development-only input driver. Uses ordinary upgrades and simulation time; never changes combat stats.
 import { SLAM, stats } from './game.js';

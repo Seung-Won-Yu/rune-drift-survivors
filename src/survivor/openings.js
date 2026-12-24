@@ -3,7 +3,7 @@
 // short, or been struck by another is open for a moment, and every weapon cuts
 // deeper. Dodging therefore aims the forest at itself instead of only escaping.
 import { huntRule } from './enemies.js';
-import { BOSS } from './boss.js';
+import { BOSS, strikeEnd } from './boss.js';
 
 export const OPENING = { damage: 1.75, struck: 1.6, cut: 1.2 };
 // Bark turns weapons aside until its wearer is open. It is why a slam is worth
@@ -11,7 +11,7 @@ export const OPENING = { damage: 1.75, struck: 1.6, cut: 1.2 };
 export const BARK = .65;
 export const barkOf = enemy => enemy.type === 2 && !enemy.boss ? BARK : 1;
 // Damage dealt to other creatures. It grows with the minute as their health does.
-export const BLOW = { hunt: 20, fang: 60, slam: 70, root: 110, charge: 120, quake: 90 };
+const BLOW = { hunt: 20, fang: 60, slam: 70, root: 110, charge: 120, quake: 90 };
 export const blowDamage = (kind, time) => BLOW[kind] * (1 + time / 270);
 
 // Seconds left of the opening, or 0. Drawing and damage read the same answer.
@@ -25,7 +25,7 @@ export function openLeft(enemy, time) {
   if (slam?.hit) left = Math.max(left, slam.windup + slam.recovery - slam.age);
   if (enemy.champion === 'bloom') left = Math.max(left, enemy.bloomUntil - time);
   if (enemy.boss && pattern) {
-    const landed = BOSS.windup + (pattern.kind === 'charge' ? BOSS.chargeDuration : pattern.kind === 'quake' ? BOSS.quakeSpan : 0);
+    const landed = strikeEnd(pattern);
     if (pattern.age >= landed) left = Math.max(left, landed + BOSS.recovery - pattern.age);
   }
   return Math.max(0, left);

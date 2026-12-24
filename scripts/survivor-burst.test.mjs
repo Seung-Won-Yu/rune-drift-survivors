@@ -1,7 +1,7 @@
 import { BARK } from '../src/survivor/openings.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {BURST,canBurst,burstCooldown} from '../src/survivor/burst.js';
+import {BURST,canBurst,burstCooldown,refundBurst} from '../src/survivor/burst.js';
 import {createGame,startGame,updateGame,chooseUpgrade,pauseGame,resumeGame,spawnEnemy,spawnBoss,stats,RUN_SECONDS,LIMITS} from '../src/survivor/game.js';
 
 const run=(id='ash')=>{const g=createGame(42,id);startGame(g);g.spawnClock=999;g.swordClock=999;g.emberClock=999;g.pulseClock=999;g.xpNeed=99999;return g;};
@@ -256,9 +256,11 @@ test('released attacks, off-path targets and champions cannot be interrupted',()
   assert.equal(g.burst.interrupts,0,`${type}/${condition}`);assert.equal(e.interruptedUntil,undefined);
  }
 });
-test('a dead target grants only its ordinary kill and a passive hit never cancels preparation',()=>{
+test('felling an enemy that was preparing also cuts its attack short; an idle one or a passive hit does not',()=>{
  const dead=interruptArena(2);dead.e.hp=1;updateGame(dead.g,1/60,{x:0,y:0,burst:{x:1,y:0}});
- assert.equal(dead.g.kills,1);assert.equal(dead.g.burst.interrupts,0);
+ assert.equal(dead.g.kills,1);assert.equal(dead.g.burst.interrupts,1);assert.ok(burstCooldown(dead.g)<BURST.cooldown-BURST.refund+.01);
+ const idle=interruptArena(2);idle.e.hp=1;idle.e.slam=null;updateGame(idle.g,1/60,{x:0,y:0,burst:{x:1,y:0}});
+ assert.equal(idle.g.kills,1);assert.equal(idle.g.burst.interrupts,0);
  const passive=interruptArena(2);passive.g.swordClock=0;frames(passive.g,15);
  assert.ok(passive.e.hp<999);assert.ok(passive.e.slam);assert.equal(passive.e.interruptedUntil,undefined);
 });
@@ -280,4 +282,9 @@ test('sovereign preparation and the final deadline keep their interruption bound
  updateGame(final.g,1/60,{x:0,y:0,burst:{x:1,y:0}});
  assert.equal(final.g.phase,'ended');assert.equal(final.g.outcome,'survived');
  assert.equal(final.g.burst.interrupts,0);assert.equal(final.e.interruptedUntil,undefined);
+});
+test('a refund never makes the next breakthrough later than it already was',()=>{
+ const g=run();g.time=10;g.burst.readyAt=10.2;refundBurst(g);assert.equal(g.burst.readyAt,10.2);
+ g.burst.readyAt=13;refundBurst(g);assert.ok(Math.abs(g.burst.readyAt-11.4)<1e-9);
+ g.burst.readyAt=11;refundBurst(g);assert.ok(Math.abs(g.burst.readyAt-10-BURST.quickest)<1e-9);
 });

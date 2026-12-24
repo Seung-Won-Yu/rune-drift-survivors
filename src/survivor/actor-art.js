@@ -59,25 +59,10 @@ export const ACTOR_ART = {
 // Poses 12 and 13 of the sword companion overlap in the source and are unused.
 const usable = (key, index) => !(key === 'ash' && (index === 12 || index === 13));
 const pause = () => new Promise(resolve => window.requestIdleCallback ? requestIdleCallback(resolve, { timeout: 60 }) : setTimeout(resolve, 8));
+// Images join as they arrive. Every pose is cut and tinted before its actor is
+// first drawn, a few milliseconds at a time, so neither the lobby nor a fight
+// waits on it.
 export function createActorPainter(images) {
-  const painter = actorPainter(images);
-  // Build after image loading, while the departure screen is still preparing.
-  // First hits and defeats must not allocate/tint canvases in the combat loop.
-  for (const key of Object.keys(images)) for (let index = 0; index < 24; index++) if (usable(key, index)) painter.bake(key, index);
-  return painter.finish();
-}
-// The same result, a few milliseconds at a time, for use behind a live screen.
-createActorPainter.gradual = async function(images) {
-  const painter = actorPainter(images);
-  let started = performance.now();
-  for (const key of Object.keys(images)) for (let index = 0; index < 24; index++) {
-    if (!usable(key, index)) continue;
-    painter.bake(key, index);
-    if (performance.now() - started > 7) { await pause(); started = performance.now(); }
-  }
-  return painter.finish();
-};
-function actorPainter(images) {
   const frames = new Map();
   function frame(key, index) {
     const id = `${key}:${index}`;
@@ -115,6 +100,7 @@ function actorPainter(images) {
   }
   const plain = (ctx, source, x, y, width, height) => ctx.drawImage(source, x, y, width, height);
   const draw = function(ctx, key, index, x, y, { flip = false, flash = false, factor = 1, pose = {}, stamp = plain } = {}) {
+    if (!images[key]) return; // Still on its way; the lobby draws the forest without it.
     const f = frame(key, index);
     ctx.save(); ctx.translate(x + (pose.x || 0), y + (pose.y || 0));
     ctx.scale((flip ? -1 : 1) * factor, factor);
@@ -125,11 +111,15 @@ function actorPainter(images) {
     stamp(ctx, flash ? f.bright : f.canvas, f.x, f.y, f.canvas.width / f.density, f.canvas.height / f.density, factor);
     ctx.restore();
   };
+  draw.prepare = async key => {
+    let started = performance.now();
+    for (let index = 0; index < ACTOR_ART[key].rects.length; index++) if (usable(key, index)) {
+      frame(key, index);
+      if (performance.now() - started > 7) { await pause(); started = performance.now(); }
+    }
+  };
   // Nominal RGBA backing size of the retained normal/hit pose canvases.
   // This excludes decoded atlases, temporary masks and browser GPU copies.
-  const finish = () => {
-    draw.cacheBytes = [...frames.values()].reduce((sum, f) => sum + (f.canvas.width * f.canvas.height + f.bright.width * f.bright.height) * 4, 0);
-    return draw;
-  };
-  return { bake: frame, finish };
+  draw.cacheBytes = () => [...frames.values()].reduce((sum, f) => sum + (f.canvas.width * f.canvas.height + f.bright.width * f.bright.height) * 4, 0);
+  return draw;
 }

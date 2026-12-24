@@ -18,7 +18,7 @@ parser.add_argument('--variable', action='store_true', help='Keep the source wei
 args = parser.parse_args()
 root = Path(__file__).resolve().parents[1]
 texts = ''.join(p.read_text() for p in sorted((root / 'src/survivor').glob('*.js')))
-texts += (root / 'survivor/index.html').read_text()
+texts += (root / 'index.html').read_text()
 characters = sorted({c for c in texts if ord(c) >= 32})
 font = TTFont(args.source, recalcTimestamp=False)
 if not args.variable:

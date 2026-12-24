@@ -31,7 +31,7 @@ export function openBranchPreview({branches,characterId,art,preferences,onClose}
   const dialog=document.createElement('dialog');
   dialog.className='branch-preview';
   dialog.setAttribute('aria-labelledby','branch-preview-title');
-  dialog.innerHTML=`<header><div><p class="eyebrow">같은 무기, 다른 전투</p><h2 id="branch-preview-title">전투법 비교</h2></div><button class="branch-preview-close" aria-label="미리보기 닫기" autofocus>×</button></header>
+  dialog.innerHTML=`<header><h2 id="branch-preview-title">전투법 비교</h2><button class="branch-preview-close" aria-label="미리보기 닫기" autofocus>×</button></header>
     <div class="branch-preview-tabs" role="tablist" aria-label="비교할 전투법">${options.map((key,i)=>`<button id="demo-tab-${key}" role="tab" data-demo-branch="${key}" aria-selected="${i===0}" aria-controls="branch-demo-panel" tabindex="${i===0?0:-1}">${collectionArt(key)}<span>${SPECIALIZATIONS[key].name}</span></button>`).join('')}</div>
     <section id="branch-demo-panel" class="branch-demo-body" role="tabpanel" tabindex="0" aria-labelledby="demo-tab-${options[0]}"><div class="branch-demo-scene"><canvas aria-hidden="true"></canvas><span class="branch-demo-caption">무기 ${SPECIALIZATION_RANK}단계 기준</span></div><div class="branch-demo-copy"></div></section>
     <footer><p>살펴보는 동안 전투가 멈춰 있어요.</p><button class="primary" data-close-demo>선택 화면으로 <span aria-hidden="true">→</span></button></footer>`;
@@ -72,7 +72,8 @@ export function openBranchPreview({branches,characterId,art,preferences,onClose}
     }
     dialog.querySelector('[role="tabpanel"]').setAttribute('aria-labelledby',`demo-tab-${key}`);
     canvas.dataset.branch=key;
-    dialog.querySelector('.branch-demo-copy').innerHTML=`<p class="branch-demo-kind">${reduced()?'정지 장면':'공격 방식 미리보기'}</p><h3>${meta.name}</h3><p>${meta.description}</p><div class="branch-demo-effect"><small>이 전투법의 변화</small><strong>${meta.change}</strong></div>`;
+    dialog.querySelector('.branch-demo-caption').textContent=`무기 ${SPECIALIZATION_RANK}단계 기준${reduced()?' · 정지 장면':''}`;
+    dialog.querySelector('.branch-demo-copy').innerHTML=`<h3>${meta.name}</h3><p>${meta.description}</p><p class="branch-demo-effect">${meta.change}</p>`;
     play();
   }
   function visibility() { if(document.hidden) {cancelAnimationFrame(frame);frame=0;last=0;} else play(); }

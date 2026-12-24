@@ -7,6 +7,9 @@ export const LASTING_SPORE = { ...SPORE, active: 2.8 };
 export const sporeRule = spore => spore.royal ? CHAMPION_SPORE : spore.lasting ? LASTING_SPORE : SPORE;
 export const HOUND = { windup: .8, duration: .4, recovery: 1.1, cooldown: 4.2, length: 150, width: 30, damage: 12, limit: 2 };
 export const GIANT = { radius: 62, windup: 1.15, recovery: 1.5, cooldown: 4.4, damage: 18 };
+// A champion's slam: wider and quicker to come down than an ordinary giant's.
+export const SLAM = { radius: 76, windup: .95, recovery: 1.4, cooldown: 3.2, damage: 24 };
+export const slamRule = enemy => enemy.elite ? SLAM : GIANT;
 export const WAVES = [
   { until: 30, name: '숲의 가장자리', mushroom: 1, hound: 0 },
   { until: 90, name: '사냥개의 발소리', mushroom: .7, hound: .3 },
@@ -49,7 +52,10 @@ export function updateSpores(game, dt, hurt) {
   }
   game.spores = game.spores.filter(s => s.age < sporeRule(s).windup + sporeRule(s).active);
 }
-export const activeThreats = game => game.enemies.filter(e => e.hp > 0 && (e.hunt || e.slam)).length;
+const howMany = (list, test) => { let n = 0; for (const item of list) if (test(item)) n++; return n; };
+export const activeThreats = game => howMany(game.enemies, e => e.hp > 0 && (e.hunt || e.slam));
+export const hunters = game => howMany(game.enemies, e => e.hp > 0 && e.hunt);
+export const slammers = game => howMany(game.enemies, e => e.hp > 0 && !e.elite && e.slam);
 // Hounds circle just outside reach before they commit; mushrooms simply walk.
 // The ring puts the crowd between hunter and prey, which is what a lunge hits.
 export const PROWL = { ring: 145, reach: 225, seconds: 2.4, pace: 1.25 };
@@ -67,7 +73,7 @@ export function updateHound(game, enemy, dt, hurt, strike) {
   enemy.huntClock -= dt;
   if (!enemy.hunt && enemy.huntClock <= 0) {
     const d = Math.hypot(enemy.x-game.player.x,enemy.y-game.player.y);
-    if (d > 55 && d < 240 && activeThreats(game) < 3 && game.enemies.filter(e=>e.hp>0 && e.hunt).length < Math.max(rule.limit, game.night.hunts)) {
+    if (d > 55 && d < 240 && activeThreats(game) < 3 && hunters(game) < Math.max(rule.limit, game.night.hunts)) {
       enemy.hunt = { x: enemy.x, y: enemy.y, angle: Math.atan2(game.player.y-enemy.y,game.player.x-enemy.x), age: 0, hit: false, tally: { ids: [], fallen: 0 } };
       enemy.knockX = enemy.knockY = 0;
       teachEnemy(game, 'hound');
@@ -100,15 +106,12 @@ export function updateHound(game, enemy, dt, hurt, strike) {
 
 // A committed breakthrough can stop preparation, never an attack already released.
 // Champions and the sovereign retain their own attack contracts.
+export const preparing = enemy => !enemy.elite && !enemy.champion && !enemy.boss &&
+  (enemy.type === 1 ? !!enemy.hunt && enemy.hunt.age < HOUND.windup : enemy.type === 2 && !!enemy.slam && !enemy.slam.hit && enemy.slam.age < GIANT.windup);
 export function interruptWindup(game, enemy) {
-  if (enemy.hp <= 0 || enemy.elite || enemy.champion || enemy.boss) return false;
-  if (enemy.type === 1 && enemy.hunt && enemy.hunt.age < huntRule(enemy).windup) {
-    enemy.hunt = null;
-    enemy.huntClock = huntRule(enemy).cooldown;
-  } else if (enemy.type === 2 && enemy.slam && !enemy.slam.hit && enemy.slam.age < GIANT.windup) {
-    enemy.slam = null;
-    enemy.attackClock = GIANT.cooldown;
-  } else return false;
+  if (enemy.hp <= 0 || !preparing(enemy)) return false;
+  enemy.hunt = enemy.slam = null;
+  if (enemy.type === 1) enemy.huntClock = HOUND.cooldown; else enemy.attackClock = GIANT.cooldown;
   enemy.interruptedUntil = game.time + .35;
   enemy.openUntil = game.time + OPENING.cut;
   enemy.hit = Math.max(enemy.hit, .18);

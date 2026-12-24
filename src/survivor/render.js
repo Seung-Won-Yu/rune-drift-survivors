@@ -17,42 +17,54 @@ import { drawWeaponMotif } from './weapon-motifs.js';
 import { drawFootfall, drawMaterialHit, drawChampionCrest } from './combat-ink.js';
 import { companionFrame, creatureFrame, remnantFrame, bossFrame, bossRemnantFrame } from './actor-animation.js';
 import { drawBossThorn, drawBossRelease } from './boss-ink.js';
-import { createActorPainter } from './actor-art.js';
+import { createActorPainter, ACTOR_ART } from './actor-art.js';
 import { drawSlash, drawProjectile, drawOrbitWake, drawSlamImpact, drawEmberBurst, drawLaunch, drawRuneTouch, drawFinish, actionEffectFrame } from './combat-vfx.js';
 import { createForestLight, nightSky } from './forest-light.js';
 import { sceneryIn, cutScenery, drawScenery, lampOf, noise } from './forest-props.js';
 import { createGems, drawPickup } from './gem-art.js';
 import { createShelf } from './shelf.js';
 import { drawKillSparks } from './kill-art.js';
-// Ordered by when a run needs them: the ground, the first enemies, then the rest.
 const BATTLE_ART = {
   ground: 'forest-ground-v1', props: 'forest-props-v1', mushroom: 'mushroom-v1', hound: 'hound-motion-v1', giant: 'giant-motion-v1',
   ash: 'hero-ash-motion-v1', ember: 'hero-ember-motion-v1', grove: 'hero-grove-motion-v1', boss: 'ash-sovereign-motion-v1'
 };
-export async function loadArt(base, onProgress = () => {}) {
-  const names = Object.entries(BATTLE_ART);
-  let loaded = 0;
-  onProgress(loaded, names.length);
-  const load = (name, retry = true) => new Promise((resolve, reject) => {
+const FIELD = ['ground', 'props', 'mushroom', 'hound', 'giant'];
+// A run opens with the forest, its common creatures and one companion. The other
+// companions and the sovereign, who comes four minutes in, follow behind it.
+export function createArt(base, onArrive = () => {}) {
+  const motion = {}, art = { motion, actor: createActorPainter(motion) }, coming = new Map(), here = new Set();
+  const fetchImage = (key, retry = true) => new Promise((resolve, reject) => {
     const image = new Image();
-    image.onload = () => resolve(image);
+    // Unpacked away from the fight, so its first drawing costs nothing extra.
+    image.onload = () => image.decode().catch(() => {}).then(() => resolve(image));
     // One dropped request on a weak connection should not end the visit.
-    image.onerror = () => retry ? load(name, false).then(resolve, reject) : reject(new Error(`${name} 이미지를 불러오지 못했어요.`));
-    image.src = `${base}art/survivor/${name}.webp`;
+    image.onerror = () => retry ? fetchImage(key, false).then(resolve, reject) : reject(new Error(`${BATTLE_ART[key]} 이미지를 불러오지 못했어요.`));
+    image.src = `${base}art/survivor/${BATTLE_ART[key]}.webp`;
   });
-  const images = Object.fromEntries(await Promise.all(names.map(async ([key, name]) => {
-    const image = await load(name);
-    onProgress(++loaded, names.length);
-    return [key, image];
-  })));
-  const { ground, props, mushroom, ...motion } = images;
-  return { ground, props, mushroom, motion };
-}
-// Pose baking is the one long task after download. Spread it over idle slices so
-// the lobby keeps responding, then share the result with every later renderer.
-export async function prepareArt(art) {
-  art.actor = await createActorPainter.gradual(art.motion);
-  return art;
+  async function fetchArt(key) {
+    const image = await fetchImage(key);
+    if (ACTOR_ART[key]) { motion[key] = image; await art.actor.prepare(key); }
+    else art[key] = image;
+    here.add(key); onArrive(key);
+  }
+  function bring(key) {
+    if (!coming.has(key)) coming.set(key, fetchArt(key).catch(error => { coming.delete(key); throw error; }));
+    return coming.get(key);
+  }
+  const needs = hero => [...FIELD, hero];
+  return Object.assign(art, {
+    open: hero => Promise.all(needs(hero).map(bring)),
+    has: hero => needs(hero).every(key => here.has(key)),
+    share: hero => needs(hero).filter(key => here.has(key)).length / needs(hero).length,
+    // One at a time, so nothing competes with the companion the player picks.
+    // One that fails does not keep the others waiting; asking again retries it.
+    async rest() {
+      let lost = null;
+      for (const key of Object.keys(BATTLE_ART)) await bring(key).catch(error => { lost = error; });
+      if (lost) throw lost;
+      return art;
+    }
+  });
 }
 const GROUND_UNITS = 512;
 // The painting does not quite meet itself. Dissolve a strip of each far edge
@@ -103,8 +115,9 @@ export function createRenderer(canvas, art, preferences = {motion: 'system', dam
     dpr = 1,
     scale = 1;
   const shelf = createShelf(), { stamp } = shelf;
-  const painter = art.actor ?? createActorPainter(art.motion);
-  const actor = (ctx, key, index, x, y, options) => painter(ctx, key, index, x, y, { ...options, stamp });
+  // Should the sovereign arrive before its painting does, a towering giant stands in.
+  const actor = (ctx, key, index, x, y, options) => art.motion[key] || key !== 'boss' ? art.actor(ctx, key, index, x, y, { ...options, stamp })
+    : art.actor(ctx, 'giant', 0, x, y, { ...options, factor: 2 * (options?.factor ?? 1), stamp });
   const mushroom = createMushroom(art.mushroom, stamp), props = cutScenery(art.props);
   const light = createForestLight(), gems = createGems(stamp);
   const groundTile = document.createElement('canvas');
@@ -372,11 +385,11 @@ export function createRenderer(canvas, art, preferences = {motion: 'system', dam
           ink.beginPath(); ink.ellipse(0, 0, reach, reach * .6, 0, 0, 7); ink.stroke();
         });
       }
-      const pose = { ...enemyMotion(a, game.time, reduced.matches), ...impactPose(a, game.time, reduced.matches) }, flash = a.hit > 0;
+      const pose = impactPose(a, game.time, reduced.matches), flash = a.hit > 0;
       if (a.type === 1 || a.type === 2) actor(ctx, a.type === 1 ? 'hound' : 'giant', creatureFrame(a, game.time, reduced.matches), a.x, a.y,
         { flip: a.hunt ? Math.cos(a.hunt.angle) < 0 : a.slam ? a.slam.x < a.x : a.x > p.x, flash,
-          factor: a.size / (a.type === 1 ? 72 : 86), pose: impactPose(a, game.time, reduced.matches) });
-      else mushroom(ctx, reduced.matches ? 0 : Math.floor(game.time * 5 + a.id) % 4, a.x, a.y, a.size, { flip: a.x > p.x, flash, pose });
+          factor: a.size / (a.type === 1 ? 72 : 86), pose });
+      else mushroom(ctx, reduced.matches ? 0 : Math.floor(game.time * 5 + a.id) % 4, a.x, a.y, a.size, { flip: a.x > p.x, flash, pose: { ...enemyMotion(a, game.time, reduced.matches), ...pose } });
       ctx.globalAlpha = 1;
     }
     const sky = nightSky(game, game.endAge ?? 0);
@@ -412,6 +425,7 @@ export function createRenderer(canvas, art, preferences = {motion: 'system', dam
       }
       if (a.elite) { drawChampionCrest(ctx, a); label(a.champion ? a.name : '정예', a.x, above - 8, '#ffdf9f', 12, 11); }
     }
+    const signs = [];
     for (const event of game.encounters) {
       if (!['available', 'active'].includes(event.state) || !visible(event)) continue;
       const meta = ENCOUNTERS[event.kind], float = reduced.matches ? 0 : Math.sin(game.time * 2) * 4;
@@ -423,11 +437,15 @@ export function createRenderer(canvas, art, preferences = {motion: 'system', dam
           ctx.lineTo(event.x, event.y - 44 + float + h); ctx.lineTo(event.x - w, event.y - 44 + float); ctx.fill();
         }
       }
-      label(event.state === 'active' ? `${meta.name} · ${Math.ceil(meta.duration - event.progress)}초` : meta.name, event.x, event.y + meta.radius + 20, meta.color, 14);
+      const y = event.y + meta.radius + 20;
+      label(event.state === 'active' ? `${meta.name} · ${Math.ceil(meta.duration - event.progress)}초` : meta.name, event.x, y, meta.color, 14);
+      signs.push({ x: event.x, y });
     }
     for (const supply of game.supplies) {
       const remaining = recoveryTimeLeft(supply);
-      label(`+${RECOVERY.amount}${remaining <= 10 ? ` · ${remaining}초` : ''}`, supply.x, supply.y + 24, '#ffe2ae', 14);
+      // Fruit lying where a place already wears its name says its piece above.
+      const under = supply.y + 24, taken = signs.some(sign => Math.abs(sign.x - supply.x) < 90 && Math.abs(sign.y - under) < 20);
+      label(`+${RECOVERY.amount}${remaining <= 10 ? ` · ${remaining}초` : ''}`, supply.x, taken ? supply.y - 34 : under, '#ffe2ae', 14);
     }
     for (const shot of game.shots) drawProjectile(ctx, shot, reduced.matches, !!game.ranks.comet);
     for (const orb of orbitPositions(game)) {
@@ -549,15 +567,11 @@ export function createRenderer(canvas, art, preferences = {motion: 'system', dam
         }
         ctx.restore();
       } else if (e.kind === 'briar-pulse') {
-        ctx.strokeStyle = e.kind === 'briar-pulse' ? '#edb7d9' : '#b8f6df';
+        ctx.strokeStyle = '#edb7d9';
         ctx.lineWidth = 5 * (1 - progress) + 1;
         ctx.beginPath();
         ctx.arc(e.x, e.y, e.range * (.6 + progress * .4), 0, Math.PI * 2);
         ctx.stroke();
-        if (e.kind === 'lunar-pulse') {
-          ctx.save(); ctx.translate(e.x, e.y - e.range * .42);
-          drawWeaponMotif(ctx, 'lunar', 16); ctx.restore();
-        }
       } else if (['damage', 'interrupt', 'lure'].includes(e.kind)) {
         // Bigger blows print bigger, land with a short pop and drift apart.
         const weight = e.kind === 'interrupt' ? 3 : e.kind === 'lure' ? 8 : Math.min(9, Math.sqrt(Math.max(0, Number(e.text) || 0)) * .7) + (e.open ? 3 : 0);
@@ -649,7 +663,7 @@ export function createRenderer(canvas, art, preferences = {motion: 'system', dam
       }
       ctx.restore();
     }
-    drawEnemyWarnings(ctx, game, reduced.matches, scale);
+    drawEnemyWarnings(ctx, game, reduced.matches);
     // Enemy thorns stay above decorative player effects at their live positions.
     for (const thorn of game.thorns) drawBossThorn(ctx, thorn, reduced.matches);
     drawRoar(ctx, entrance, sovereign, reduced.matches);

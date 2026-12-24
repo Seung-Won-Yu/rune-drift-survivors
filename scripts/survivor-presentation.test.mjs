@@ -309,6 +309,8 @@ test('boss poses preserve live charge and fired-thorn boundaries through incomin
   boss.pattern.fired=true;assert.equal(bossFrame(boss,0),14);assert.equal(bossFrame(boss,0,true),14);
   boss.pattern.age=BOSS.windup+.12;assert.equal(bossFrame(boss,0),15);
   boss.pattern.age=BOSS.windup+BOSS.recovery-.001;assert.equal(bossFrame(boss,0),16);
+  boss.pattern={kind:'quake',age:BOSS.windup+BOSS.quakeSpan,fired:true};assert.equal(bossFrame(boss,0),14,'the last circle still shows a blow');
+  boss.pattern.age=BOSS.windup+BOSS.quakeSpan+.13;assert.equal(bossFrame(boss,0),15);
   boss.pattern=null;assert.equal(bossFrame(boss,0),19);
   boss.enraged=true;assert.equal(bossFrame(boss,1,true),17);
   const before=JSON.stringify(boss);bossFrame(boss,1);assert.equal(JSON.stringify(boss),before);
@@ -533,7 +535,7 @@ test('the shipped interface fonts cover every Hangul syllable in the game copy',
   const { readdirSync, readFileSync } = await import('node:fs');
   const root = new URL('../', import.meta.url);
   const covered = new Set(readFileSync(new URL('scripts/survivor-font-hangul.txt', root), 'utf8'));
-  const files = [...readdirSync(new URL('src/survivor/', root)).filter(name => name.endsWith('.js')).map(name => `src/survivor/${name}`), 'index.html', 'survivor/index.html'];
+  const files = [...readdirSync(new URL('src/survivor/', root)).filter(name => name.endsWith('.js')).map(name => `src/survivor/${name}`), 'index.html'];
   const missing = new Set(files.flatMap(file => [...readFileSync(new URL(file, root), 'utf8')].filter(c => c >= '\uac00' && c <= '\ud7a3' && !covered.has(c))));
   assert.deepEqual([...missing], [], 'run scripts/build-survivor-font-extra.py after adding copy');
 });

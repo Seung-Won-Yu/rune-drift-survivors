@@ -7,8 +7,8 @@ import { ORBIT_IDENTITY, advanceOrbitShape, orbitOffset, orbitGrowth } from './o
 import { BURST, createBurst, startBurst, advanceBurst, burstDistance, refundBurst } from './burst.js';
 import { createLandingCombo, queueLandingCombo, advanceLandingCombo, sweptOrbitHeads } from './landing-combo.js';
 import { createSignature, advanceSignature, chargeBlade, chargeRune, consumeSignature, canReleaseSignature, absorbDamage } from './signature.js';
-import { IMPACT_LIFE, ELITE_FINISH_LIFE, isEvolvedWeapon, recordPlayerImpact, recordBossDamage } from './impact.js';
-import { GIANT, enemyTypeAt, leaveSpores, sporeRule, updateSpores, updateHound, prowl, PROWL, activeThreats, teachEnemy, interruptWindup } from './enemies.js';
+import { IMPACT_LIFE, ELITE_FINISH_LIFE, isEvolvedWeapon, recordPlayerImpact, recordBossDamage, noWounds } from './impact.js';
+import { slamRule, enemyTypeAt, leaveSpores, sporeRule, updateSpores, updateHound, prowl, PROWL, activeThreats, slammers, teachEnemy, preparing, interruptWindup } from './enemies.js';
 import { updateEncounters, curseActive } from './encounters.js';
 import { SPECIALIZATIONS, SPECIALIZATION_RANK, SPECIALIZATION_LEVEL, specializationFor, specializationOffers, modifyBuildStats } from './expansion.js';
 import { BOSS, updateBoss, updateThorns } from './boss.js';
@@ -59,13 +59,7 @@ export function nextEvolution(game) {
       || score(b) - score(a) || Number(EVOLUTIONS[b].weapon === primary) - Number(EVOLUTIONS[a].weapon === primary);
   })[0] ?? null;
 }
-export const SLAM = {
-  radius: 76,
-  windup: .95,
-  recovery: 1.4,
-  cooldown: 3.2,
-  damage: 24
-};
+export { SLAM } from './enemies.js';
 export const UPGRADE_META = {
   ...Object.fromEntries(Object.entries(SPECIALIZATIONS).map(([key, value]) => [key, { ...value, max: 1, kind: '전투법 · 무기마다 하나' }])),
   dawn: {
@@ -279,15 +273,7 @@ export function createGame(seed = 1, characterId = 'ash', keepsake = 'none', exp
       relic: 0
     },
     remnants: [],
-    damageTaken: {
-      contact: 0,
-      hunt: 0,
-      spore: 0,
-      slam: 0,
-      charge: 0,
-      thorns: 0,
-      quake: 0
-    },
+    damageTaken: noWounds(),
     // Kills the forest made for us, and the most from a single baited attack.
     lured: { kills: 0, best: 0, open: 0 },
     lastHurt: null,
@@ -536,14 +522,25 @@ export function spawnEnemy(game, type = 0, elite = false, position) {
   if (elite) game.events.push('elite');
   return enemy;
 }
+// Neighbours are looked up by grid cell. One number per cell keeps a full field
+// from building thousands of strings every frame.
+const NOBODY = [], bucketOf = (x, y) => x * 0x200000 + y;
+// The farthest creature that will not be missed leaves the field for a guest.
+function giveWay(game, spare) {
+  let farthest = null, reach = -1;
+  for (const enemy of game.enemies) {
+    const away = Math.hypot(enemy.x - game.player.x, enemy.y - game.player.y);
+    if (away > reach && spare(enemy)) { farthest = enemy; reach = away; }
+  }
+  if (farthest) game.enemies.splice(game.enemies.indexOf(farthest), 1);
+  return !!farthest;
+}
 export function spawnChampion(game, index) {
   const rule = game.night.champions[index];
   if (!rule) return null;
   // Retry if all slots are already important enemies; never silently skip the minute encounter.
   if (game.enemies.length >= LIMITS.enemies) {
-    const ordinary = game.enemies.filter(e => !e.elite && !e.boss && !(game.swarms.active && e.swarm === game.swarms.active.id)).sort((a,b) => Math.hypot(b.x-game.player.x,b.y-game.player.y)-Math.hypot(a.x-game.player.x,a.y-game.player.y))[0];
-    if (!ordinary) return null;
-    game.enemies.splice(game.enemies.indexOf(ordinary), 1);
+    if (!giveWay(game, e => !e.elite && !e.wisp && !(game.swarms.active && e.swarm === game.swarms.active.id))) return null;
   }
   const enemy = spawnEnemy(game, rule.type, true);
   Object.assign(enemy, {champion: rule.id, name: rule.name, hp: rule.hp * vowStats(game.vow).hp, maxHp: rule.hp * vowStats(game.vow).hp, speed: rule.speed, xp: 48, bloomClock: 2, bloomUntil: 0});
@@ -553,9 +550,7 @@ export function spawnBoss(game) {
   if (game.bossSpawned) return null;
   // The final encounter must not be skipped when the normal enemy budget is full.
   if (game.enemies.length >= LIMITS.enemies) {
-    let farthest = 0;
-    for (let i = 1; i < game.enemies.length; i++) if (Math.hypot(game.enemies[i].x - game.player.x, game.enemies[i].y - game.player.y) > Math.hypot(game.enemies[farthest].x - game.player.x, game.enemies[farthest].y - game.player.y)) farthest = i;
-    game.enemies.splice(farthest, 1);
+    giveWay(game, e => !e.elite && !e.wisp) || giveWay(game, e => !e.champion) || giveWay(game, () => true);
   }
   const boss = spawnEnemy(game, 2, false, {
     x: game.player.x + 260,
@@ -652,7 +647,7 @@ function hitEnemy(game, enemy, damage, source, nx = 0, ny = 0, periodic = false,
     x: enemy.x,
     y: enemy.y - enemy.size * .9 - 8,
     text: Math.round(damage),
-    tone: source === 'lure' ? '#ffb27a' : open ? '#fff6dc' : barkOf(enemy) < 1 ? '#b3ab93' : source === 'orbit' ? '#8ee6d4' : '#ffe0a0',
+    tone: source === 'lure' ? '#ffb27a' : open ? '#fff6dc' : barkOf(enemy) < 1 && !periodic ? '#b3ab93' : source === 'orbit' ? '#8ee6d4' : '#ffe0a0',
     ...(open ? { open } : {}),
     life: .55
   });
@@ -784,7 +779,7 @@ function bladeSwing(game, angle, empowered = false) {
   return {age:0,angle,hit:false,hitIds:[],chargedHits:0,followups:bladeFollowups(game.ranks.sword),
     empowered};
 }
-function emberShot(game, s, angle, index, targetId, empowered) {
+function emberShot(game, s, angle, index, targetId, empowered = false) {
   return {
     ...(index>0 && emberHops(game.ranks.ember) ? {hopsLeft:emberHops(game.ranks.ember),hitIds:[]} : {}),
     empowered,x:game.player.x,y:game.player.y,vx:Math.cos(angle)*290,vy:Math.sin(angle)*290,targetId,life:2,
@@ -985,12 +980,11 @@ function updateWeapons(game, dt, s, beforeOrbit) {
         for (let i = 0; i < s.emberCount && game.shots.length < LIMITS.shots; i++) {
           const target = targets[i % targets.length],
             a = Math.atan2(target.y - p.y, target.x - p.x);
-          const empowered = false;
           if (i === 0) buildFeedback(game, 'ember-launch', {
             x: p.x, y: p.y, angle: a, character: game.characterId, facing: p.castFacing,
-            empowered, evolved: !!game.ranks.comet, life: .12
+            evolved: !!game.ranks.comet, life: .12
           });
-          game.shots.push(emberShot(game,s,a,i,target.id,empowered));
+          game.shots.push(emberShot(game,s,a,i,target.id));
         }
       }
     }
@@ -1003,7 +997,7 @@ function updateWeapons(game, dt, s, beforeOrbit) {
       if (distance <= 20) { shot.life = 0; continue; }
       shot.vx = dx / distance * 420; shot.vy = dy / distance * 420;
     }
-    const target = game.enemies.find(e => e.id === shot.targetId && e.hp > 0);
+    const target = shot.targetId == null ? null : game.enemies.find(e => e.id === shot.targetId && e.hp > 0);
     if (target) {
       const a = Math.atan2(target.y - shot.y, target.x - shot.x);
       const speed=shot.kind==='ember-hop'?360:290;
@@ -1014,9 +1008,12 @@ function updateWeapons(game, dt, s, beforeOrbit) {
     shot.y += shot.vy * dt;
     shot.life -= dt;
     if (shot.life <= 0) continue;
+    const wave = shot.kind === 'crescent', rune = shot.kind === 'rune-burst', piercing = wave || rune, girth = wave ? 22 : rune ? 14 : 7;
     for (const enemy of game.enemies) {
-      const wave = shot.kind === 'crescent', rune = shot.kind === 'rune-burst', piercing = wave || rune;
-      if (enemy.hp > 0 && enemy.id !== shot.ignoreId && (shot.hopsLeft===undefined || !shot.hitIds.includes(enemy.id)) && (!piercing || shot.hitIds.length < (rune ? 3 : 8) && !shot.hitIds.includes(enemy.id)) && Math.hypot(shot.x - enemy.x, shot.y - enemy.y) < enemy.radius + (wave ? 22 : rune ? 14 : 7)) {
+      // Most of the field is nowhere near; look closer only at what could touch.
+      const reach = enemy.radius + girth;
+      if (Math.abs(shot.x - enemy.x) >= reach || Math.abs(shot.y - enemy.y) >= reach) continue;
+      if (enemy.hp > 0 && enemy.id !== shot.ignoreId && (shot.hopsLeft===undefined || !shot.hitIds.includes(enemy.id)) && (!piercing || shot.hitIds.length < (rune ? 3 : 8) && !shot.hitIds.includes(enemy.id)) && Math.hypot(shot.x - enemy.x, shot.y - enemy.y) < reach) {
         if (shot.blast) {
           effect(game, {
             kind: 'ember-burst',
@@ -1129,7 +1126,8 @@ function updateWeapons(game, dt, s, beforeOrbit) {
 }
 function hurtPlayer(game, damage, source = 'contact', origin) {
   const p = game.player;
-  if (p.invincible > 0 || game.time < game.burst.iframesUntil) return;
+  // The sovereign's fall ends the night; nothing in the same moment undoes it.
+  if (game.bossDefeated || p.invincible > 0 || game.time < game.burst.iframesUntil) return;
   damage *= (1 - getCharacter(game.characterId).armor) * (game.ranks.bulwark ? .85 : 1) * vowStats(game.vow).damage;
   damage = absorbDamage(game, damage);
   if (damage <= 0) { p.invincible = .85; return; }
@@ -1169,9 +1167,9 @@ function recoil(game) {
 }
 function updateSlam(game, enemy, dt, distance) {
   if (enemy.champion && enemy.champion !== 'root' || !enemy.elite && enemy.type !== 2) return false;
-  const rule = enemy.elite ? SLAM : GIANT;
+  const rule = slamRule(enemy);
   enemy.attackClock -= dt;
-  if (!enemy.slam && enemy.attackClock <= 0 && distance < (enemy.elite ? 220 : 150) && (enemy.elite || activeThreats(game) < 3 && game.enemies.filter(e=>e.hp>0 && !e.elite && e.slam).length < game.night.slams)) {
+  if (!enemy.slam && enemy.attackClock <= 0 && distance < (enemy.elite ? 220 : 150) && (enemy.elite || activeThreats(game) < 3 && slammers(game) < game.night.slams)) {
     if (!enemy.elite) teachEnemy(game, 'giant');
     enemy.slam = {
       x: game.player.x,
@@ -1278,9 +1276,8 @@ export function updateGame(game, dt, input = {
   const strike = (...blow) => strikeCrowd(game, ...blow);
   const buckets = new Map();
   for (const e of game.enemies) {
-    const k = `${Math.floor(e.x / 56)},${Math.floor(e.y / 56)}`;
-    if (!buckets.has(k)) buckets.set(k, []);
-    buckets.get(k).push(e);
+    const k = bucketOf(Math.floor(e.x / 56), Math.floor(e.y / 56)), near = buckets.get(k);
+    if (near) near.push(e); else buckets.set(k, [e]);
   }
   for (const e of game.enemies) {
     if (e.hp <= 0) continue;
@@ -1299,7 +1296,7 @@ export function updateGame(game, dt, input = {
     if (game.phase === 'ended') return;
     const gx = Math.floor(e.x / 56),
       gy = Math.floor(e.y / 56);
-    for (let x = gx - 1; x <= gx + 1; x++) for (let y = gy - 1; y <= gy + 1; y++) for (const other of buckets.get(`${x},${y}`) ?? []) {
+    for (let x = gx - 1; x <= gx + 1; x++) for (let y = gy - 1; y <= gy + 1; y++) for (const other of buckets.get(bucketOf(x, y)) ?? NOBODY) {
       if (e === other) continue;
       const ox = e.x - other.x,
         oy = e.y - other.y,
@@ -1347,10 +1344,11 @@ export function updateGame(game, dt, input = {
     const source=getCharacter(game.characterId).weapon,b=game.burst;
     const damage=s[`${source}Damage`]*BURST.damage;
     for(const enemy of game.enemies) if(enemy.hp>0&&!b.hitIds.includes(enemy.id)&&burstDistance(b,enemy.x,enemy.y)<=BURST.width+enemy.radius) {
-      const before=game.kills;
+      const before=game.kills, caught=preparing(enemy);
       if(hitEnemy(game,enemy,damage,source,b.x*1.6,b.y*1.6)>0) {
         b.hitIds.push(enemy.id);
-        if (game.time < RUN_SECONDS && interruptWindup(game,enemy)) {
+        // Felled mid-preparation is cut short too, however strong the blow was.
+        if (game.time < RUN_SECONDS && (interruptWindup(game,enemy) || caught && enemy.hp<=0)) {
           b.interrupts++; refundBurst(game); game.events.push('interrupt');
           effect(game,{kind:'interrupt',x:enemy.x,y:enemy.y-enemy.size*.9-26,text:'끊음',tone:'#fff0c2',life:.5});
         }

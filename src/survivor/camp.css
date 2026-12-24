@@ -4,7 +4,6 @@
 .companion-card { min-width: 0; }
 .companion-card:disabled { cursor: default; }
 .companion-copy { display: grid; }
-.companion-copy small { font-size: 10px; color: var(--tone); }
 .companion-detail > strong { gap: 10px; align-items: center; flex-wrap: wrap; }
 .record-line { font-size: 11px; }
 .storage-note { font-size: 11px; line-height: 1.7; color: #e3b898; margin: 12px 0 0; }
@@ -12,18 +11,15 @@
   .companion-art { align-self: center; }
   .companion-copy > span { min-height: 27px; }
 }
-@media (max-width: 360px) {
-  .companion-copy small { font-size: 9px; }
-}
 .companion-art { flex-shrink: 0; background-repeat: no-repeat; background-position: 0 0; aspect-ratio: var(--portrait-ratio); }
-.mastery-board { border-top: 1px solid #3a4e3c; margin: 18px 0; padding-top: 14px; }
+.mastery-board { border-top: 1px solid var(--ui-rim); margin: 18px 0; padding-top: 14px; }
 .mastery-board summary { cursor: pointer; }
 :is(.mastery-board, .journey-board, .camp-records) summary span { margin-left: 8px; }
 .mastery-seals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.mastery-seals article { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid #3a4e3c; color: #a9b8a0; font-size: 12px; }
+.mastery-seals article { display: flex; flex-direction: column; gap: 8px; padding: 12px; color: var(--ui-muted); font-size: 12px; }
 .mastery-seals .complete { color: #efd69f; }
 .vow-options button { text-align: left; display: flex; flex-direction: column; }
-.vow-victory { padding: 14px; border: 1px solid #d7b77a; border-radius: 8px; color: #efd69f; }
+.vow-victory { margin: 16px 0 0; padding: 12px 16px; border-radius: 14px; background: #e9bd781f; color: #ffe0a5; font: 650 14px/1.6 var(--ui-font); }
 @media (max-width: 680px) {
   :is(.mastery-board, .journey-board, .camp-records) summary span { display: block; margin: 4px 0 0 16px; }
   .mastery-seals article { padding: 10px 8px; font-size: 11px; }
@@ -44,34 +40,28 @@
 .keepsake-card:disabled { cursor: not-allowed; }
 .departure-kit .keepsake-card { align-content: start; }
 .departure-kit .keepsake-card:disabled { color: #b4bfab; }
-.departure-summary { color: #c4cdbb; }
-@media (max-width: 680px) {
-  .departure-kit .companion-heading { flex-wrap: wrap; }
-}
 @media (max-height: 570px) and (orientation: landscape) {
   .camp-controls .camp-objective { display: block; }
 }
 .camp-content { grid-template-columns: minmax(0, .8fr) minmax(0, 1.25fr); gap: 28px; flex: 1; min-height: 0; }
 .camp-scene .hero-art {
-  aspect-ratio: var(--portrait-ratio);
   z-index: 1;
   transform-origin: 50% 90%;
   animation: camp-breath 3.2s ease-in-out infinite;
 }
-.camp-objective > small, .camp-objective .experiment-plan > small { font-size: 10px; letter-spacing: .04em; }
+.camp-objective > small, .camp-objective .experiment-plan > small { font-size: 11px; letter-spacing: .04em; }
 .camp-objective .experiment-plan { margin: 0; padding: 0; border: 0; background: transparent; }
 .camp-objective .experiment-plan > strong { font-size: 18px; }
 .camp-objective .experiment-plan > p { font-size: 11px; line-height: 1.65; margin: 7px 0; }
 .camp-objective .experiment-plan .secondary { min-height: 44px; padding: 7px 12px; font-size: 11px; }
 .keepsake-art { display: grid; place-items: center; }
-.keepsake-copy { flex-direction: column; }
 .camp-controls .vow-options { margin-top: 9px; }
 .camp-journal .mastery-board { margin-top: 16px; }
 @media (max-width: 900px) {
   .camp-content { gap: 18px; grid-template-columns: minmax(0, .75fr) minmax(0, 1.25fr); }
 }
 @media (max-height: 570px) and (orientation: landscape) {
-  .camp-content { gap: 18px; grid-template-columns: minmax(0, .65fr) minmax(0, 1.35fr); }
+  .camp-content { grid-template-columns: minmax(0, .65fr) minmax(0, 1.35fr); }
   .camp-mastery-link span { display: none; }
 }
 .panel :is(.record-line,.panel-lead) { line-height: 1.75; }
@@ -111,22 +101,13 @@
   transform: none;
   animation: none;
 }
-.camp-stage-light {
-  aspect-ratio: 1;
-  border-radius: 50%;
-  position: absolute;
-  width: 80%;
-  max-height: 100%;
-  bottom: 0;
-  background: radial-gradient(ellipse at 50% 65%,#f1d99128,transparent 68%);
-}
 .camp-stage-caption { flex-shrink: 0; }
 .camp-stage-caption strong { color: #ffe7b4; }
 .companion-roster { flex-shrink: 0; }
 .companion-roster .companion-grid { margin: 0; }
 .companion-roster .companion-card { color: #f4e5bf; }
 .companion-roster .companion-card:hover:not(:disabled) { background: #435038; border-color: #cabb8c; }
-.companion-roster .companion-art { aspect-ratio: var(--portrait-ratio); margin: 0; }
+.companion-roster .companion-art { margin: 0; }
 .companion-roster .companion-copy strong { white-space: nowrap; }
 .camp-mastery-link { align-items: center; gap: 8px; border-block: 1px solid #a1b38a2e; flex-shrink: 0; margin: 0; }
 .camp-mastery-link span { color: #d4d7c4; }
@@ -141,9 +122,6 @@
   scrollbar-color: #8f896f75 transparent;
   scrollbar-gutter: stable;
 }
-.camp-controls .companion-heading { margin: 0 0 12px; align-items: baseline; gap: 8px; }
-.camp-controls .companion-heading h2 { color: #3f523a; font-size: 17px; font-family: var(--display); }
-.camp-controls .companion-heading > span { color: var(--paper-note); font-size: 12px; }
 .camp-controls .companion-detail { align-items: flex-start; gap: 14px; }
 .camp-controls .companion-detail strong span {
   display: block;
@@ -156,23 +134,18 @@
 .camp-controls .companion-detail p { font-size: 13px; margin: 7px 0 0; line-height: 1.75; }
 .camp-controls .companion-signature { border: 0; padding: 0; }
 .companion-guide summary { cursor: pointer; }
-.inheritance-card { font: inherit; cursor: pointer; }
+.inheritance-card { font: inherit; }
 .inheritance-card strong { display: block; }
 .inheritance-card:disabled small { display: none; }
 .inheritance-card:disabled { cursor: default; }
-.camp-controls .keepsake-card:first-child .keepsake-copy { display: flex; flex-wrap: wrap; gap: 3px 12px; align-items: center; }
 .camp-controls .keepsake-card:first-child small { display: none; }
-.camp-controls .keepsake-card:first-child .keepsake-art { width: 30px; flex-basis: 30px; }
 .camp-controls .keepsake-card:disabled .collection-illustration { color: var(--paper-note); opacity: .65; }
 .camp-controls .vow-options button { gap: 4px; padding: 13px; }
-.camp-controls .vow-options strong { color: #3e543c; font-size: 14px; }
+.camp-controls .vow-options strong { color: var(--ui-ink); font-size: 14px; }
 .camp-controls .vow-options :is(span,small) { font-size: 12px; line-height: 1.6; }
 .camp-controls .experiment-plan :is(small,strong,p) { color: var(--paper-note); }
 .camp-departure { flex-shrink: 0; grid-template-columns: minmax(0,1fr); }
-.camp-departure .departure-summary { gap: 4px 10px; margin: 0; line-height: 1.5; }
-.camp-departure .departure-summary > span, .camp-departure .departure-summary > span:last-child { color: var(--paper-note); }
-.camp-departure .controls-note { margin: 6px 0 0; margin-top: 9px; font-size: 11px; }
-.is-camp > .storage-note { flex-shrink: 0; margin: 8px 0 0; font-size: 11px; grid-column: 1 / -1; border: 1px solid #ad7952; }
+.is-camp > .storage-note { flex-shrink: 0; margin: 8px 0 0; grid-column: 1 / -1; border: 1px solid #ad7952; }
 .camp-journal :is(.mastery-seals article,.challenge-row) { border: 1px solid #a9c4d526; border-radius: 12px; background: #1b2d3c99; }
 .camp-journal :is(.mastery-board,.journey-board,.camp-records) { border-color: #a9c4d526; }
 .camp-journal .discoveries span { border-color: #a9c4d540; border-radius: 8px; padding: 6px 10px; }
@@ -181,18 +154,14 @@
   .camp-navigation, .camp-controls, .camp-journal, .camp-departure { padding-inline: 18px; }
 }
 @media (max-width: 680px) {
-  .camp-heading { flex-shrink: 0; }
   .camp-navigation { flex-shrink: 0; }
-  .camp-content { flex-direction: column; flex: 1; min-height: 0; gap: 0; }
+  .camp-content { flex-direction: column; gap: 0; }
   .camp-stage { flex: 0 0 192px; border-inline: 1px solid #baad7847; }
   .camp-stage-caption > span { display: block; }
-  .camp-controls, .camp-journal { flex: 1; height: auto; }
-  .camp-controls .companion-heading h2 { font-size: 16px; }
+  .camp-controls, .camp-journal { flex: 1; }
   .camp-controls .companion-detail { gap: 11px; }
   .camp-controls .companion-detail p { font-size: 12px; }
   .camp-controls .companion-detail strong span { font-size: 11px; }
-  .camp-departure { flex-shrink: 0; }
-  .camp-departure .departure-summary { gap: 2px 8px; }
 }
 @media (max-width: 680px) and (max-height: 700px) {
   .camp-stage { flex-basis: 87px; padding-block: 6px; }
@@ -208,42 +177,28 @@
 .preparation-links { grid-template-columns: repeat(3,minmax(0,1fr)); }
 .preparation-links button { position: relative; align-content: center; text-align: left; border: 0; border-radius: 0; }
 .preparation-links strong { overflow-wrap: anywhere; }
-.preparation-links button:focus-visible { outline: 2px solid #516c42; outline-offset: -5px; }
+.preparation-links button:focus-visible { outline-width: 2px; outline-offset: -2px; border-radius: 8px; }
 .preparation-editor { scrollbar-gutter: stable; scroll-padding-block: 12px; }
+.preparation-editor:focus-visible { outline: 2px solid #ffe5b3; outline-offset: -2px; border-radius: 12px; }
 .camp-controls .inheritance-selection, .camp-controls :is(.departure-kit,.vow-selection) { margin: 0; padding: 0; border: 0; }
 .camp-controls .companion-detail { display: block; margin: 18px 0 0; padding: 0; }
 .companion-detail summary { width: 100%; }
-.camp-controls .companion-detail strong { display: block; color: #354d36; font-family: var(--display); font-size: 16px; }
+.camp-controls .companion-detail strong { display: block; color: var(--ui-ink); font-family: var(--display); font-size: 16px; }
 .camp-controls .camp-objective { margin: 0 0 20px; padding: 13px 15px; border-left: 3px solid #a99359; background: #a8986110; margin-top: 16px; }
 .camp-mission { border-radius: 0; }
 .camp-mission > span { flex-shrink: 0; }
 .camp-mission strong { flex-shrink: 0; }
 .camp-mission > small { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.camp-mission > b { margin-left: auto; font-weight: 400; }
-.camp-departure .departure-summary { flex-wrap: nowrap; justify-content: space-between; font-size: 11px; }
-.camp-departure .departure-summary strong { display: block; color: #395138; margin: 0; font-size: 11px; font-weight: 500; white-space: nowrap; }
-.camp-departure .departure-summary > span:first-of-type {
-  display: block;
-  font-size: 11px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 @media (max-height: 570px) and (orientation: landscape) {
   .camp-mission strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }
 @media (max-width: 1000px) and (min-width: 681px) {
   .preparation-links { padding-inline: 8px; }
 }
-@media (max-width: 680px) {
-  .camp-controls .companion-heading { margin-bottom: 8px; }
-  .camp-controls .companion-heading > span { font-size: 10px; }
-}
 .camp-controls .keepsake-card:first-child { grid-column: 1 / -1; min-height: 48px; padding-block: 7px; }
 .camp-controls .keepsake-card:last-child { grid-column: auto; }
 .earned-reward-art .companion-art { width: 32px; }
 .is-camp .camp-content { display: contents; }
-.is-camp .camp-stage-light { display: none; }
 .is-camp .camp-scene :is(.camp-portrait,.camp-portrait-outgoing) {
   position: relative;
   width: auto;
@@ -253,7 +208,6 @@
   filter: drop-shadow(0 12px 8px #07101a80);
 }
 .is-camp .camp-scene .camp-portrait-outgoing { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); pointer-events: none; }
-.is-camp .camp-scene[data-loading] > .camp-portrait { opacity: .55; }
 .is-camp .camp-scene .camp-fallback {
   width: min(180px,100%);
   height: auto;
@@ -291,7 +245,6 @@
 .is-camp .companion-roster .companion-heading { display: flex; margin: 0 0 8px; }
 .is-camp .companion-roster .companion-grid { display: grid; grid-template-columns: 1fr; }
 .is-camp .companion-roster .companion-art { width: 38px; height: auto; flex: none; }
-.is-camp .companion-copy > small { display: none; }
 .is-camp .camp-mastery-link {
   grid-column: 3;
   grid-row: 3;
@@ -304,7 +257,6 @@
 }
 .is-camp :is(.camp-controls,.camp-journal) { grid-column: 1; grid-row: 3; min-height: 0; padding: 0; margin: 0; overflow: hidden; }
 .is-camp .camp-controls { display: flex; flex-direction: column; }
-.is-camp .preparation-editor .companion-heading { display: none; }
 .is-camp .inheritance-grid, .is-camp .keepsake-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); margin: 0; }
 .is-camp .inheritance-card,
 .is-camp .keepsake-card {
@@ -331,19 +283,16 @@
 .is-camp .vow-options { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
 .is-camp .vow-options button[aria-pressed='true'] { background: #75603a40; border-color: var(--ui-amber); }
 .is-camp .vow-options :is(span,small) { color: var(--ui-muted); }
-.is-camp .camp-mission > b, .is-camp .departure-summary, .is-camp .controls-note { display: none; }
 .is-camp .camp-journal :is(h2,strong,summary) { color: var(--ui-ink); }
-.is-camp:has(.camp-journal:not([hidden])) .camp-journal { grid-column: 1; grid-row: 2 / 4; }
+.is-camp:has(.camp-journal:not([hidden])) .camp-journal { grid-row: 2 / 4; }
 .is-camp:has(.camp-journal:not([hidden])) .camp-stage {
   grid-column: 2;
   grid-row: 2;
   display: flex;
-  flex-direction: column;
-  align-items: center;
   gap: 4px;
 }
 .is-camp:has(.camp-journal:not([hidden])) .camp-stage :is(.camp-night,.companion-roster,.camp-mastery-link,.camp-stage-note) { display: none; }
-.is-camp:has(.camp-journal:not([hidden])) .camp-stage-caption { margin: 0; align-items: center; }
+.is-camp:has(.camp-journal:not([hidden])) .camp-stage-caption { align-items: center; }
 .is-camp:has(.camp-journal:not([hidden])) .camp-stage-caption strong { font-size: 25px; }
 .is-camp:has(.camp-journal:not([hidden])) .camp-stage-caption :is(small,span,.departure-stats) { display: none; }
 .is-camp .storage-note { position: absolute; top: 64px; left: 0; right: 0; z-index: 5; padding: 8px 12px; color: #ffe0c2; background: #593d2cf0; }
@@ -354,11 +303,11 @@
   .is-camp .companion-roster .companion-heading { display: none; }
   .is-camp .companion-copy > span { display: none; }
   .is-camp .camp-mastery-link, .is-camp .camp-stage-note { display: none; }
-  .is-camp :is(.camp-controls,.camp-journal) { grid-column: 1; grid-row: 4; min-height: 0; }
+  .is-camp :is(.camp-controls,.camp-journal) { grid-row: 4; }
   .is-camp .inheritance-grid, .is-camp .keepsake-grid { grid-template-columns: 1fr; }
   .is-camp .vow-options { grid-template-columns: 1fr; }
   .is-camp .camp-departure .primary span { display: none; }
-  .is-camp:has(.camp-journal:not([hidden])) .camp-journal { grid-column: 1; grid-row: 3 / 5; }
+  .is-camp:has(.camp-journal:not([hidden])) .camp-journal { grid-row: 3 / 5; }
   .is-camp:has(.camp-journal:not([hidden])) .camp-stage { display: none; }
 }
 @media (max-width: 680px) and (max-height: 700px) {
@@ -367,14 +316,14 @@
 @media (min-width: 540px) and (max-height: 570px) {
   .is-camp .camp-stage-caption { position: absolute; left: 0; bottom: 56px; width: auto; }
   .is-camp .camp-stage-caption > :is(small,span), .is-camp .departure-stats, .is-camp .camp-stage-note, .is-camp .camp-mastery-link { display: none; }
-  .is-camp .companion-roster { grid-column: 1; grid-row: 2; width: 100%; }
+  .is-camp .companion-roster { grid-column: 1; grid-row: 2; }
   .is-camp .companion-roster .companion-heading { display: none; }
   .is-camp .companion-roster .companion-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
   .is-camp .companion-roster .companion-art { width: 19px; }
   .is-camp .companion-copy > span { display: none; }
   .is-camp :is(.camp-controls,.camp-journal) { grid-column: 2; grid-row: 2; }
   .is-camp .inheritance-grid, .is-camp .keepsake-grid, .is-camp .vow-options { grid-template-columns: 1fr; }
-  .is-camp .camp-mission { flex: 1; min-width: 0; }
+  .is-camp .camp-mission { flex: 1; }
   .is-camp .camp-mission small { display: none; }
   .is-camp .camp-departure > div { flex: 1.1; min-width: 0; }
   .is-camp .camp-departure .primary span { display: none; }
@@ -385,7 +334,7 @@
   .is-camp .companion-roster .companion-art { width: 30px; }
 }
 @media (min-width: 540px) and (max-height: 570px) {
-  .is-camp .camp-stage-caption .departure-stats { display: flex; gap: 8px; width: max-content; margin: 0; padding-top: 3px; border: 0; }
+  .is-camp .camp-stage-caption .departure-stats { gap: 8px; width: max-content; margin: 0; padding-top: 3px; }
   .is-camp .departure-stats > div { display: flex; align-items: baseline; gap: 2px; }
 }
 .hud-shell .hero-mark .companion-art { width: 34px; height: auto; margin: 0; }
@@ -495,8 +444,8 @@
   margin: 0;
   border: 0;
   border-radius: 10px 10px 0 0;
-  padding: 0 16px;
-  gap: 24px;
+  padding: 0 8px;
+  gap: 8px;
   background: none;
   border-bottom: 1px solid var(--night-line);
 }
@@ -510,7 +459,7 @@
   justify-content: flex-start;
   gap: 8px;
   min-height: 48px;
-  padding: 6px 0;
+  padding: 6px 8px;
 }
 .is-camp .preparation-links button[aria-selected='true'] { color: var(--ui-ink); border-color: var(--ui-amber); background: none; }
 .is-camp .preparation-links small { color: var(--ui-muted); font: 500 12px/1.4 var(--ui-font); }
@@ -548,7 +497,6 @@
 .is-camp .companion-guide { color: var(--ui-muted); margin-top: 12px; border: 0; }
 .is-camp .companion-guide summary { padding-block: 7px; color: var(--ui-muted); min-height: 44px; font: 650 13px/1.5 var(--ui-font); }
 .is-camp .vow-options button {
-  color: var(--ui-ink);
   box-shadow: none;
   min-height: 80px;
   border-radius: 12px;
@@ -595,7 +543,6 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  width: 100%;
   position: relative;
   overflow: hidden;
   min-height: 64px;
@@ -631,11 +578,11 @@
 }
 @media (max-width: 680px) {
   .is-camp .camp-stage { grid-column: 1; grid-row: 3; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; gap: 10px; }
-  .is-camp .camp-scene { min-height: 0; height: 100%; grid-column: 1; grid-row: 1; justify-content: flex-end; }
+  .is-camp .camp-scene { grid-column: 1; grid-row: 1; justify-content: flex-end; }
   .is-camp .camp-night { grid-column: 1; justify-self: start; margin-top: 10px; max-width: 124px; text-align: left; }
   .is-camp .camp-night strong { font-size: 18px; }
   .is-camp .camp-night span { font-size: 12px; }
-  .is-camp .camp-stage-caption { grid-column: 1; grid-row: 1; align-self: end; gap: 3px; width: auto; justify-self: start; padding-bottom: 4px; }
+  .is-camp .camp-stage-caption { gap: 3px; width: auto; justify-self: start; padding-bottom: 4px; }
   .is-camp .camp-stage-caption > small { font-size: 12px; }
   .is-camp .camp-stage-caption strong { font-size: 36px; }
   .is-camp .camp-stage-caption > span { font-size: 13px; }
@@ -643,12 +590,12 @@
   .is-camp .departure-stats dt { font-size: 11px; }
   .is-camp .departure-stats dd { font-size: 16px; }
   .is-camp .companion-roster { grid-row: 2; align-self: stretch; grid-column: 1; }
-  .is-camp .companion-roster .companion-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; }
-  .is-camp .companion-roster .companion-card { flex-direction: row; min-height: 56px; padding: 6px 8px; gap: 8px; }
+  .is-camp .companion-roster .companion-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .is-camp .companion-roster .companion-card { min-height: 56px; padding: 6px 8px; gap: 8px; }
   .is-camp .companion-roster .companion-art { width: 26px; }
   .is-camp .companion-copy strong { font-size: 12px; }
   .is-camp .companion-card:disabled .companion-copy > span { display: block; font-size: 11px; line-height: 1.3; text-wrap: balance; }
-  .is-camp .preparation-links { gap: 8px; padding-inline: 14px; }
+  .is-camp .preparation-links { gap: 0; padding-inline: 6px; }
   .is-camp .preparation-links button { flex-direction: column; flex: 1; gap: 0; min-height: 50px; align-items: flex-start; }
   .is-camp .preparation-links small { font-size: 11px; }
   .is-camp .preparation-links strong { font-size: 13px; }
@@ -674,19 +621,18 @@
 }
 @media (max-width: 680px) and (max-height: 700px) {
   .is-camp .camp-stage-caption strong { font-size: 28px; }
-  .is-camp .camp-stage-caption > span { display: none; }
   .is-camp .camp-departure .primary { min-height: 52px; }
 }
 @media (min-width: 540px) and (max-height: 570px) {
   .is-camp .camp-stage { grid-column: 1; grid-row: 2 / 4; grid-template-rows: minmax(0,1fr) auto; grid-template-columns: minmax(0, 1fr); gap: 6px; }
-  .is-camp .camp-scene { grid-row: 1; height: 100%; justify-content: flex-end; padding-right: 12px; grid-column: 1; }
-  .is-camp .camp-night { grid-column: 1; justify-self: start; margin-top: 6px; max-width: 190px; text-align: left; }
+  .is-camp .camp-scene { grid-row: 1; justify-content: flex-end; padding-right: 12px; grid-column: 1; }
+  .is-camp .camp-night { margin-top: 6px; max-width: 190px; }
   .is-camp .camp-night strong { font-size: 17px; }
   .is-camp .camp-night span { font-size: 12px; }
   .is-camp .camp-stage-caption strong { font-size: 26px; }
-  .is-camp .companion-roster .companion-card { min-height: 48px; flex-direction: row; justify-content: center; gap: 8px; }
+  .is-camp .companion-roster .companion-card { min-height: 48px; justify-content: center; gap: 8px; }
   .is-camp .companion-copy strong { font-size: 12px; }
-  .is-camp .preparation-links { gap: 8px; padding-inline: 12px; }
+  .is-camp .preparation-links { gap: 0; padding-inline: 4px; }
   .is-camp .preparation-links button { flex-direction: column; flex: 1; gap: 0; min-height: 44px; align-items: flex-start; }
   .is-camp .preparation-links small { font-size: 11px; }
   .is-camp .preparation-links strong { font-size: 12px; }
@@ -699,7 +645,6 @@
 }
 .is-camp .camp-journal { overflow-y: auto; color: var(--ui-muted); padding: 24px; }
 .is-camp .camp-journal h2 { font: 850 26px/1.3 var(--ui-font); letter-spacing: -.04em; }
-.is-camp .camp-journal .eyebrow { margin: 0; color: var(--ui-amber); letter-spacing: 0; }
 .is-camp .camp-journal :is(p, small, li, .record-line) { font: 500 13px/1.65 var(--ui-font); }
 .is-camp .camp-journal summary, .is-camp .camp-journal summary * { font: 750 15px/1.5 var(--ui-font); }
 .is-camp .camp-journal summary > span { font: 500 13px/1.5 var(--ui-font); }

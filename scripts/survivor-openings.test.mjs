@@ -139,3 +139,31 @@ test('a touch throws ordinary creatures clear of the ember caster only, never a 
   assert.ok(ember.g.damageTaken.contact > 0); assert.ok(ember.reach > 120 && ember.reach < 160, `${ember.reach}`); assert.ok(ash.reach < 60);
   assert.ok(Math.abs(ember.winding.y - 50) < 1e-6, 'a warning stays where it was drawn'); assert.ok(Math.abs(ember.champion.y + 100) < 12);
 });
+test('the spore crown keeps blooming among ordinary spores and waits only for its own flowers', () => {
+  const g = run('ash', 'spore'), crown = spawnChampion(g, g.night.champions.findIndex(c => c.id === 'bloom'));
+  Object.assign(crown, { x: 200, y: 0, speed: 0, bloomClock: 0 });
+  g.spores.push(...[0, 1, 2, 3].map(i => ({ x: 400 + i * 40, y: 400, age: 0 })));
+  frames(g, 1); assert.equal(g.spores.filter(s => s.royal).length, 3);
+  crown.bloomClock = 0; frames(g, 1); assert.equal(g.spores.filter(s => s.royal).length, 3);
+});
+test('three falling circles are counted as one lure', () => {
+  const g = run(); g.time = 250; g.night.sovereign = 'giant'; g.player.x = -400;
+  const boss = Object.assign(spawnBoss(g), { x: 300, y: 0, entrance: 0, attackClock: 999 });
+  const spots = [0, 200, 400].map((x, i) => ({ x, y: 0, at: BOSS.windup + i * .3, hit: false }));
+  boss.pattern = { kind: 'quake', x: 300, y: 0, angle: 0, age: BOSS.windup - .02, spots };
+  for (const spot of spots) still(g, 0, spot.x, 6, 1);
+  frames(g, 60); assert.ok(spots.every(spot => spot.hit)); assert.deepEqual([g.lured.kills, g.lured.best], [3, 3]);
+});
+test('nothing that lands with the sovereign\'s fall takes the night back', () => {
+  const g = run(); g.time = 250; const boss = Object.assign(spawnBoss(g), { x: 40, y: 0, entrance: 0, attackClock: 999, hp: 1 });
+  g.player.hp = 1; g.bossDefeated = true; boss.hp = 0;
+  const giant = still(g, 2, 60, 0); giant.slam = { x: 0, y: 0, age: GIANT.windup - .001, hit: false };
+  frames(g, 1); assert.equal(g.outcome, 'victory'); assert.equal(g.player.hp, 1);
+});
+test('a guest arriving at a full field replaces a creature nobody will miss', () => {
+  const full = () => { const g = run(); while (g.enemies.length < LIMITS.enemies) still(g, 0, 300 + g.enemies.length, 0); return g; };
+  const g = full(); Object.assign(g.enemies[159], { wisp: true, x: 9000 }); assert.ok(spawnChampion(g, 0));
+  assert.equal(g.enemies.length, LIMITS.enemies); assert.ok(g.enemies.some(e => e.wisp));
+  const late = full(); Object.assign(late.enemies[159], { wisp: true, x: 9000 }); Object.assign(late.enemies[158], { elite: true, champion: 'root', x: 8000 });
+  assert.ok(spawnBoss(late)); assert.ok(late.enemies.some(e => e.champion === 'root')); assert.ok(late.enemies.some(e => e.wisp)); assert.equal(late.enemies.length, LIMITS.enemies);
+});

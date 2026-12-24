@@ -1,6 +1,5 @@
-import { GIANT, sporeRule, huntRule } from './enemies.js';
+import { sporeRule, huntRule, slamRule } from './enemies.js';
 import { BOSS, bossChargeLength } from './boss.js';
-import { SLAM } from './game.js';
 import { openLeft, OPENING } from './openings.js';
 
 function warningStroke(ctx, color, width = 2) {
@@ -43,7 +42,7 @@ export function drawEnemyGround(ctx, game) {
       ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(hunt.length, 0); ctx.stroke(); ctx.restore();
     }
     if (enemy.slam && !enemy.slam.hit) {
-      const rule = enemy.elite ? SLAM : GIANT;
+      const rule = slamRule(enemy);
       const progress = Math.min(1, enemy.slam.age / rule.windup);
       ctx.fillStyle = `rgba(207, 126, 78, ${.045 + progress * .085})`; ctx.beginPath();
       ctx.arc(enemy.slam.x, enemy.slam.y, rule.radius, 0, Math.PI * 2); ctx.fill();
@@ -104,7 +103,7 @@ export function drawEnemyWarnings(ctx, game, reduced) {
       ctx.restore();
     }
     if (enemy.slam && !enemy.slam.hit) {
-      const slam = enemy.slam, rule = enemy.elite ? SLAM : GIANT;
+      const slam = enemy.slam, rule = slamRule(enemy);
       // The same footprint warms once as the club reaches release. It never
       // grows, blinks or introduces a second range/target diagram.
       const urgency = Math.max(0, Math.min(1, (slam.age / rule.windup - .65) / .35));

@@ -11,7 +11,6 @@
 .clock-pocket > strong { display: block; }
 .clock-pocket b { color: var(--ink); }
 .hud-actions { display: flex; pointer-events: auto; }
-.xp-pocket small { min-width: 42px; text-align: right; }
 .weapon-belt { display: flex; }
 .weapon-slot { position: relative; display: grid; place-items: center; }
 .weapon-slot svg { color: var(--tone); }
@@ -57,7 +56,6 @@
   .boss-hud { top: max(22px,env(safe-area-inset-top)); }
   .has-boss .clock-pocket { top: max(79px,calc(env(safe-area-inset-top) + 59px)); right: max(24px,env(safe-area-inset-right)); }
   .has-boss .clock-pocket > small { display: none; }
-  .has-boss .notice { top: 150px; }
 }
 .recovery-hint { position: fixed; left: 24px; bottom: 128px; max-width: calc(100% - 48px); pointer-events: none; }
 @media (max-width: 680px), (pointer: coarse) {
@@ -65,7 +63,7 @@
 }
 /* Optional objectives stay away from the movement stick and weapon tray. */
 .encounter-hud { top: 142px; right: max(24px, env(safe-area-inset-right)); pointer-events: auto; }
-.encounter-hud button { width: 100%; cursor: pointer; }
+.encounter-hud button { width: 100%; }
 @media (max-width: 680px), (pointer: coarse) {
   .encounter-hud { top: 130px; left: 20px; right: 20px; }
   .has-boss .encounter-hud { top: 218px; }
@@ -77,53 +75,24 @@
 .health-pocket { position: relative; }
 .hero-mark { color: #dfc792; font-size: 14px; transform: none; flex-shrink: 0; }
 /* A compact second HUD row keeps the ability visible without displacing warnings. */
-.signature-pocket { grid-column: 1; grid-row: 2; color: #f3e5c6; min-width: 0; }
-.signature-pocket strong { color: var(--signature-color); }
-.signature-pocket .meter { height: 3px; background: #071c16c9; }
-.signature-pocket .meter i { background: var(--signature-color); }
-.signature-pocket[data-state="ready"], .signature-pocket[data-state="guard"] { text-shadow: 0 1px 3px #071c16; }
-.xp-pocket { align-items: center; font-size: 10px; align-self: center; }
+.xp-pocket { align-items: center; font-size: 11px; align-self: center; }
 @media (max-width: 680px) {
-  .signature-pocket { grid-column: 1 / 3; }
   .xp-pocket { grid-template-columns: auto 1fr; }
   .xp-pocket .meter { grid-column: 1 / -1; grid-row: 2; }
-  .xp-pocket small { grid-column: 2; grid-row: 1; text-align: right; }
 }
-.weapon-belt button { pointer-events: auto; cursor: pointer; padding: 0; font: inherit; }
+.weapon-belt button { pointer-events: auto; padding: 0; font: inherit; }
 .weapon-belt button:hover { border-color: #f6d990; background: #294a38; }
-.signature-pocket[data-state='ready'] .meter,
-.signature-pocket[data-state='guard'] .meter {
-  box-shadow: 0 0 0 1px #d7d5a933,0 0 12px #e4d18e2c;
-  height: 4px;
-}
-.signature-pocket[data-state='ready'] #signature-state, .signature-pocket[data-state='guard'] #signature-state { color: #fff1be; font-weight: 700; }
 /* Current HP responds immediately; the pale band is recent real damage. Both widths follow the simulation clock, including pause and reduced motion. */
 #boss-health { border: 1px solid #be967b58; position: relative; }
 #boss-health i { position: absolute; inset: 0 auto 0 0; z-index: 1; transition: none; }
 #boss-health #boss-hp-loss { z-index: 0; background: #edcd9b; }
-#boss-health-value { font-size: 10px; font-variant-numeric: tabular-nums; letter-spacing: .03em; white-space: nowrap; }
-.health-pocket .signature-pocket { margin-top: 9px; }
-.signature-pocket > div:first-child {
-  display: flex;
-  justify-content: space-between;
-  font-size: 10px;
-  flex-wrap: wrap;
-  gap: 2px 6px;
-  margin-bottom: 4px;
-}
+#boss-health-value { font-size: 11px; font-variant-numeric: tabular-nums; letter-spacing: .03em; white-space: nowrap; }
 .hud-shell .xp-pocket { grid-column: 1 / -1; grid-row: 2; gap: 10px; max-width: none; min-width: 0; color: #e4e5cf; }
-.hud-shell .xp-pocket #xp-label, .hud-shell .xp-pocket small { flex: none; font-size: 10px; white-space: nowrap; }
 .hud-shell .encounter-hud, .hud-shell .notice { position: static; width: auto; max-width: none; margin: 0; transform: none; white-space: normal; }
 .hud-shell .notice { display: none; text-align: left; }
 .hud-shell .notice.show { display: block; }
-@media (max-width: 899px) and (min-height: 571px), (max-width: 680px) and (orientation: portrait) {
-  .hud-shell .boss-hud { box-sizing: border-box; }
-}
 @media (max-width: 680px) {
-  .health-pocket .signature-pocket { margin-top: 7px; }
-  .signature-pocket > div:first-child { font-size: 9px; }
   .hud-shell .xp-pocket { gap: 8px; }
-  .hud-shell .xp-pocket #xp-label, .hud-shell .xp-pocket small { font-size: 10px; }
   .has-boss .clock-pocket > small { display: none; }
 }
 @media (max-width: 680px), (pointer: coarse) {
@@ -135,22 +104,22 @@
   .has-boss .combat-messages:has(.encounter-hud:not([hidden])) .notice { display: none; }
 }
 @media (max-height: 570px) and (orientation: landscape) {
-  .health-pocket .signature-pocket { margin-top: 6px; }
   .has-boss .clock-pocket > small { display: none; }
+  /* Beside the sovereign, a contract keeps only its name and time. */
+  .has-boss .hud-side .encounter-hud span { display: none; }
+  .has-boss .combat-messages:has(.encounter-hud:not([hidden])) .notice { display: none; }
 }
 @media (min-width: 900px) and (min-height: 571px) {
   .hud-shell .xp-pocket { grid-column: 1; gap: 8px; }
-  .hud-shell .xp-pocket #xp-label { font-size: 9px; }
-  .hud-shell .xp-pocket small { font-size: 9px; }
 }
 /* An optional objective is a compact field control, not another menu panel. */
 .hud-shell .encounter-hud { display: grid; grid-template-columns: minmax(0,1fr); align-items: center; }
 .hud-shell .encounter-hud:has(button:not([hidden])) { grid-template-columns: minmax(0,1fr) 84px; }
 .hud-shell .encounter-hud > div { min-width: 0; }
-.hud-shell .encounter-hud button { grid-column: 2; grid-row: 1; min-height: 44px; padding: 5px 8px; margin: 0; white-space: normal; }
-.hud-shell .encounter-hud button:is(:hover,:focus-visible) { background: #44694f; }
+.hud-shell .encounter-hud button { grid-column: 2; grid-row: 1; min-height: 44px; padding: 5px 8px; margin: 0; }
+.hud-shell .encounter-hud button:is(:hover,:focus-visible) { background: #354f62; }
 .reward-notice { display: grid; grid-template-columns: 42px minmax(0,1fr); align-items: center; gap: 9px; animation: reward-arrive .24s ease-out; }
-.receipt-art svg { width: 40px; height: 40px; display: block; }
+.receipt-art svg { width: 40px; height: 40px; }
 .reward-notice small, .reward-notice strong, .reward-notice > span > span { display: block; }
 .reward-notice small { margin-bottom: 2px; }
 .reward-notice > span > span { margin-top: 3px; }
@@ -167,12 +136,10 @@
 .reward-notice[data-kind='specialization'] { border-left-color: #dbac71; }
 .hud-shell .reward-notice :is(small,span > span) { color: var(--ui-muted); }
 .burst-control svg { width: 23px; height: 23px; }
-.burst-control > span { font: 650 10px var(--ui-font); }
-.burst-control > i { position: absolute; left: 0; bottom: 0; width: calc(var(--burst-ready)*100%); height: 3px; background: var(--ui-amber); }
-.burst-control:disabled { cursor: default; opacity: 1; }
+.burst-control > span { font: 650 11px var(--ui-font); }
+.burst-control[aria-disabled='true'] { cursor: default; }
 .burst-control.is-ready:active { background: #405060; }
 .signature-control > span:first-child { height: 24px; }
-.signature-control > i { background: var(--signature-color); }
 @media (max-width: 680px), (max-height: 570px) {
   .signature-control > span:first-child { height: 20px; }
 }
@@ -188,7 +155,6 @@
 .hud-shell .hud-top { position: static; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 16px; align-items: start; }
 /* Growth is the pulse of a run, so it owns the top edge of the screen. */
 .hud-shell .xp-pocket { position: fixed; top: env(safe-area-inset-top); left: 0; right: 0; width: auto; height: 6px; padding: 0; display: block; }
-.hud-shell .xp-pocket :is(#xp-label, small) { display: none; }
 .hud-shell .xp-pocket .meter { flex: 1; min-width: 24px; width: 100%; height: 100%; border-radius: 0; background: #06101ab3; }
 .hud-shell .xp-pocket .meter i {
   background: linear-gradient(90deg, var(--xp-from), var(--xp-to));
@@ -268,7 +234,6 @@
 .hud-shell .health-pocket .health.is-low i { background: linear-gradient(#ff9a7a, #f0503c); }
 .hud-shell .health-pocket .health #hp-loss { background: #ffe0b0; }
 /* The charge lives on the button that spends it. */
-.hud-shell .signature-pocket { display: none; }
 .hud-shell .clock-pocket {
   grid-column: 2;
   display: grid;
@@ -337,7 +302,7 @@
 }
 .hud-side .reward-notice small { font: 700 11px/1.4 var(--ui-font); }
 .hud-side .reward-notice strong { font: 850 15px/1.4 var(--ui-font); }
-.hud-side .reward-notice > span > span { color: var(--ui-muted); font: 500 12px/1.5 var(--ui-font); }
+.hud-side .reward-notice > span > span { font: 500 12px/1.5 var(--ui-font); }
 .hud-side .reward-notice[data-kind='evolution'] { background: linear-gradient(110deg, #6b5124f2, #13222ff2); }
 .hud-side .weapon-belt {
   position: fixed;
@@ -354,7 +319,7 @@
   background: #0b1723cc;
   box-shadow: none;
 }
-.weapon-belt .weapon-slot.is-empty { border-style: solid; border-color: #a9c4d51f; background: #0b172359; opacity: 1; }
+.weapon-belt .weapon-slot.is-empty { border-color: #a9c4d51f; background: #0b172359; opacity: 1; }
 .weapon-belt .weapon-slot.is-empty span { width: 5px; height: 5px; border-radius: 50%; background: #a9c4d54d; font-size: 0; }
 .weapon-belt .weapon-slot .collection-illustration { width: 38px; height: 38px; margin: 0; }
 .weapon-belt .weapon-slot:not(.is-empty) > span {
@@ -393,7 +358,6 @@
   place-content: center;
   justify-items: center;
   pointer-events: auto;
-  touch-action: manipulation;
   overflow: hidden;
   --ring: var(--ui-amber);
   right: max(var(--edge), env(safe-area-inset-right));
@@ -410,14 +374,12 @@
   color: var(--ui-muted);
   text-shadow: none;
 }
-.burst-control > i { display: none; }
 .burst-control strong { font: 800 12px/1.3 var(--ui-font); white-space: nowrap; letter-spacing: -.02em; }
 .burst-control > span:not(:first-child) { color: inherit; font: 650 11px/1.2 var(--ui-font); opacity: .8; }
 .burst-control.signature-control { --ring: var(--signature-color, var(--ui-cold)); right: calc(max(var(--edge), env(safe-area-inset-right)) + 96px); }
-.burst-control.is-ready { border: 0; color: var(--ui-ink); box-shadow: 0 4px 16px #050b1280; }
+.burst-control.is-ready { color: var(--ui-ink); }
 .burst-control.is-ready svg { color: var(--ring); }
 .burst-control.signature-control.is-ready {
-  color: var(--ui-ink);
   background: radial-gradient(closest-side, color-mix(in srgb, var(--ring) 34%, #0d1b28) 0 calc(100% - 5px), #0000 calc(100% - 4px)), conic-gradient(var(--ring) 1turn, #0000 0);
   box-shadow: 0 0 22px color-mix(in srgb, var(--ring) 55%, #0000);
 }
@@ -470,7 +432,7 @@
 .touch-pad.is-held { opacity: 1; border-color: #a9c4d580; }
 .touch-pad.is-held i { background: #e6f3f9b3; }
 @media (min-width: 681px) and (min-height: 571px) {
-  .has-boss .hud-shell .clock-pocket { position: static; padding: 0; text-align: center; }
+  .has-boss .hud-shell .clock-pocket { position: static; }
   .has-boss .hud-shell .clock-pocket > strong { font-size: 34px; }
 }
 @media (pointer: coarse) and (min-width: 681px) and (min-height: 571px) {
@@ -521,7 +483,6 @@
     top: auto;
     bottom: calc(max(30px, env(safe-area-inset-bottom)) + 124px);
     width: fit-content;
-    max-width: none;
     margin: 0;
     transform: none;
     text-align: left;
@@ -534,14 +495,12 @@
     bottom: auto;
     position: absolute;
     top: 0;
-    left: 50%;
     width: clamp(180px, calc(100% - 420px), 300px);
     transform: translateX(-50%);
   }
-  .has-boss .clock-pocket { text-align: right; position: absolute; top: 0; right: 56px; width: auto; min-width: 0; padding: 0; justify-items: end; }
-  .has-boss .clock-pocket > strong { display: block; margin: 0; font-size: 22px; }
+  .has-boss .clock-pocket { text-align: right; position: absolute; top: 0; right: 56px; width: auto; min-width: 0; justify-items: end; }
+  .has-boss .clock-pocket > strong { font-size: 22px; }
   .has-boss .clock-pocket > span { display: block; }
-  .hud-side .combat-messages { width: 100%; }
   .hud-side { grid-template-columns: 40px minmax(0, 236px); }
   .hud-side .encounter-hud:has(button:not([hidden])) { grid-template-columns: minmax(0, 1fr) 68px; }
   .burst-control.signature-control {
@@ -560,7 +519,6 @@
 /* One message at a time: the first lesson speaks before the recipe reminder. */
 body:has(#coach:not([hidden])) .evolution-hint { visibility: hidden; }
 @media (max-width: 359px) {
-  .hud-shell .health-pocket { position: relative; }
   .hud-shell .health-meta small.is-hurt { position: absolute; top: calc(100% + 8px); left: 0; overflow: visible; font-size: 11px; line-height: 1.2; }
   .hud-shell .health-meta:has(small.is-hurt) strong { display: block; }
 }
@@ -578,7 +536,6 @@ body:has(#coach:not([hidden])) .evolution-hint { visibility: hidden; }
   .hud-side .notice {
     position: fixed;
     top: auto;
-    left: 50%;
     bottom: max(var(--edge), env(safe-area-inset-bottom));
     translate: -50% 0;
     width: max-content;

@@ -8,9 +8,9 @@ export const SWARMS = [
 ];
 export const SWARM_WINDOW = 26;
 // Later packs cross the route instead of collapsing into the same pursuit ball.
-export const MARCH_SECONDS = 5;
-export const MARCH_SPEED = 140;
-export function marchSlot(index, count, angle, gapSide, step = 34) {
+const MARCH_SECONDS = 5;
+const MARCH_SPEED = 140;
+function marchSlot(index, count, angle, gapSide, step = 34) {
   const columns = Math.ceil(count / 2), column = index % columns;
   const split = Math.floor(columns / 2);
   const lateral = gapSide * 72 + (column < split
@@ -19,7 +19,7 @@ export function marchSlot(index, count, angle, gapSide, step = 34) {
   return { x: Math.cos(angle) * forward - Math.sin(angle) * lateral,
     y: Math.sin(angle) * forward + Math.cos(angle) * lateral };
 }
-export const HARVEST_SECONDS = 5;
+const HARVEST_SECONDS = 5;
 export const createSwarms = () => ({ opening: false, pending: null, active: null, cleared: 0, missed: 0, harvestUntil: 0 });
 
 export function spawnOpening(game, spawn) {

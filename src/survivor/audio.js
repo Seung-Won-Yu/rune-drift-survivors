@@ -177,7 +177,6 @@ export function createAudio() {
       const hz = {
         kill: 230,
         choose: 880,
-        hurt: 100,
         elite: 120,
         warning: 200,
         slam: 70,
@@ -185,7 +184,7 @@ export function createAudio() {
         'boss-charge': 75,
         'boss-thorns': 380
       }[event] ?? 300;
-      note(hz, hz * .55, event === 'hurt' ? 'triangle' : 'sine', now, event === 'hurt' ? .15 : .1, event === 'hurt' ? .045 : .02);
+      note(hz, hz * .55, 'sine', now, .1, .02);
     }
   }
   function follow(mood, options) {

@@ -20,7 +20,7 @@ args = parser.parse_args()
 root = Path(__file__).resolve().parents[1]
 fonts = root / 'public/fonts'
 hangul = lambda text: {c for c in text if '\uac00' <= c <= '\ud7a3'}
-sources = [*sorted((root / 'src/survivor').glob('*.js')), root / 'index.html', root / 'survivor/index.html']
+sources = [*sorted((root / 'src/survivor').glob('*.js')), root / 'index.html']
 used = hangul(''.join(p.read_text(encoding='utf8') for p in sources))
 main = {chr(c) for c in TTFont(fonts / 'ash-interface-variable.woff2').getBestCmap()}
 missing = sorted(used - main)

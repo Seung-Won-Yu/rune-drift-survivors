@@ -7,7 +7,7 @@ export const burstCooldown = game => Math.max(0,game.burst.readyAt-game.time);
 // Cutting an attack short hands part of the breakthrough back, so reading one
 // warning leads into the next instead of ending in a wait.
 export function refundBurst(game) {
-  game.burst.readyAt = Math.max(game.time + BURST.quickest, game.burst.readyAt - BURST.refund);
+  game.burst.readyAt = Math.min(game.burst.readyAt, Math.max(game.time + BURST.quickest, game.burst.readyAt - BURST.refund));
 }
 
 export function startBurst(game, direction = {}) {

@@ -1,6 +1,6 @@
 // The score is synthesized like the cues: no files, no requests. One slow
 // progression plays under the whole visit and layers join as the fight grows.
-export const BPM = 84;
+const BPM = 84;
 const STEP = 60 / BPM / 4, BAR = 16, AHEAD = .32;
 const D2 = 73.416;
 const hz = semitone => D2 * 2 ** (semitone / 12);
@@ -13,7 +13,7 @@ const DAWN = [[0, 7, 12, 16, 19], [5, 12, 17, 21, 24], [-2, 5, 14, 17, 22], [0, 
 const SONGS = { night: NIGHT, sovereign: SOVEREIGN, dawn: DAWN };
 // Which chord tone each eighth plucks; -1 rests. Four phrases keep five minutes from looping audibly.
 const PHRASES = [[4, -1, 2, 3, -1, 2, 4, -1], [2, 3, -1, 4, 3, -1, 2, -1], [4, -1, -1, 3, 2, -1, 3, 4], [-1, 2, 4, -1, 3, 2, -1, 3]];
-export const LAYERS = ['pad', 'pluck', 'bass', 'drum', 'drive'];
+const LAYERS = ['pad', 'pluck', 'bass', 'drum', 'drive'];
 const MIX = {
   camp: { pad: .85, pluck: .6, bass: 0, drum: 0, drive: 0 },
   rest: { pad: 1, pluck: .75, bass: .35, drum: 0, drive: 0 },

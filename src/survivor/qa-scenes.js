@@ -90,13 +90,12 @@ export function stageScene(name, previous, profile, notice = () => {}) {
     game.xpNeed = 99999;
     game.spawnClock = 0;
     if (name === 'pacing-boss') game.evolutionBreatherUntil = 247;
-  } else if (name === 'player-hurt' || name === 'player-hurt-lethal') {
+  } else if (name === 'player-hurt') {
     game.ranks.sword = 0; game.player.invincible = 0;
-    if (name.endsWith('-lethal')) game.player.hp = 3;
     const e = spawnEnemy(game, 0, false, {x:-20,y:0}); e.speed = 0;
     updateGame(game, 1/60);
     game.enemies = [];
-    if (game.phase !== 'ended') game.phase = 'paused';
+    game.phase = 'paused';
   } else if (name.startsWith('attack-pose-')) {
     const stage = name.slice(12);
     game.swordClock = 0; game.player.invincible = 0;
@@ -275,12 +274,6 @@ export function stageScene(name, previous, profile, notice = () => {}) {
     game.time = 239.6; game.level = 12; game.xpNeed = 1e9;
     Object.assign(game.ranks, { sword: 4, ember: 2, orbit: 2 });
     for (let i = 0; i < 9; i++) spawnEnemy(game, i % 3, false, { x: Math.cos(i * 2.4) * (150 + i * 16), y: Math.sin(i * 2.4) * (130 + i * 14) });
-  } else if (name === 'distant-ways') {
-    // Everything worth walking to is beyond the edges of the screen.
-    game.time = 100; game.player.hp = 45; game.nextElite = Infinity; game.spawnClock = Infinity; game.xpNeed = 1e9;
-    spawnEnemy(game, 2, true, { x: 1150, y: 240 }).speed = 0; game.swarms.pending = null;
-    game.encounters.push({ kind: 'altar', state: 'available', x: -1000, y: -420, progress: 0 }, { kind: 'chest', state: 'available', x: 260, y: 980, progress: 0 });
-    game.supplies = [{ x: 40, y: -900, age: 0 }];
   } else if (name === 'boss' || name === 'boss-thorns' || name === 'boss-kill' || name === 'boss-practice' || name === 'boss-hud-stack' || name === 'boss-hud-reward') {
     game.time = BOSS.arrival;
     game.ranks.sword = 3;
@@ -355,7 +348,7 @@ export function stageScene(name, previous, profile, notice = () => {}) {
     });
     enemy.hp = enemy.maxHp = 999;
     enemy.speed = 0;
-  } else if (['stress', 'stress-open', 'stress-expansion'].includes(name)) {
+  } else if (['stress', 'stress-expansion'].includes(name)) {
     game.time = 240;
     game.nextElite = 999;
     game.xpNeed = 999999;
@@ -366,7 +359,6 @@ export function stageScene(name, previous, profile, notice = () => {}) {
           y: Math.sin(a) * (95 + i * 2)
         });
       e.hp = e.maxHp = 100000;
-      if (name === 'stress-open') { e.openUntil = Infinity; e.type = i % 8 === 0 ? 2 : i % 8 === 1 ? 1 : 0; }
     }
     for (let i = 0; i < 240; i++) {
       const a = i * 2.399;

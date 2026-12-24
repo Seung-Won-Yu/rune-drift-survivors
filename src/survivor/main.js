@@ -12,7 +12,6 @@ import { choiceReceipt } from './choice-feedback.js';
 import { openBranchPreview } from './branch-preview.js';
 import { reuseCampScene } from './camp-presentation.js';
 import { canBurst } from './burst.js';
-import { CHAMPIONS } from './champions.js';
 import { canReleaseSignature } from './signature.js';
 import { isEvolvedWeapon } from './impact.js';
 import { validExperiment, nextExperimentPlan } from './experiments.js';
@@ -21,10 +20,10 @@ import { canEquipKeepsake } from './journey.js';
 import { specializationFor, SPECIALIZATIONS } from './expansion.js';
 import { nearbyChest, openChest, closeChest, chooseCurse, chooseRelic, inspectEncounter, closeEncounterPreview } from './encounters.js';
 import { createGame, startGame, updateGame, chooseUpgrade, rerollUpgrades, pauseGame, resumeGame, EVOLUTIONS } from './game.js';
-import { loadArt, prepareArt, createRenderer } from './render.js';
+import { createArt, createRenderer } from './render.js';
 import { isUnlocked } from './characters.js';
 import { loadProfile, saveProfile, recordRun } from './profile.js';
-import { nightFor, SOVEREIGN_RITES } from './nights.js';
+import { nightFor } from './nights.js';
 import { campScreen, CAMP_TITLES } from './camp.js';
 import { codexScreen, CODEX_GROUPS, codexEntries } from './codex.js';
 import { selectAudioEvents } from './audio.js';
@@ -35,6 +34,8 @@ import { createGamepad } from './gamepad.js';
 import { moveFocus } from './focus.js';
 import { createSettings } from './settings.js';
 import { createHud } from './hud.js';
+import { noticesFor } from './notices.js';
+import { createHaptics } from './haptics.js';
 import { icon } from './icons.js';
 import { growthScreen, relicScreen, rewardScreen, curseScreen, pauseScreen, resultScreen, branchesOnOffer } from './screens.js';
 import { stageScene, describeRun } from './qa-scenes.js';
@@ -52,6 +53,7 @@ const audio = settings.audio, reduced = settings.reduced;
 const hud = createHud(settings);
 const input = createInput({ pad: $('touch'), field: $('world'), active: () => game.phase === 'playing' });
 const gamepad = createGamepad();
+const knock = createHaptics({ enabled: () => settings.preferences.haptics, device: () => document.body.dataset.input });
 let profile = loaded.profile,
   storageWarning = loaded.warning;
 function persist() {
@@ -68,13 +70,17 @@ let game = setOut(Date.now()),
   lastHud = 0,
   last = 0,
   accumulator = 0;
-let seed = Date.now(), burstRequest = null, signatureRequest = null;
+let seed = Date.now();
+// A press just before an action is ready still counts, and leaves with the
+// direction held at that moment.
+const EARLY = 250;
+const wanted = { burst: 0, signature: 0 };
 let campView = 'prepare', campSection = 'prepare', codexFilter = 'all', codexSelection = null, preparation = 'inheritance';
 let rerollFeedback = false, codexDetailOpen = false;
 let resultReturn = null, pauseSection = 'equipment';
 const campMemory = {scroll: {}, details: {}, returnFocus: '[data-open-codex]'};
 let panelRoute = '';
-let branchDialog = null, previewArt = null;
+let branchDialog = null;
 const resultLayout = matchMedia('(min-width:681px) and (min-height:571px)');
 resultLayout.addEventListener('change', placeResultPlan);
 const campDetails = () => campSection === 'journal' ? ['.mastery-board', '.journey-board', '.camp-records'] : ['.companion-guide'];
@@ -93,32 +99,59 @@ function restoreCamp() {
 }
 let qaPilot = null;
 // The camp opens at once; the battlefield finishes arriving behind it.
-let artProgress = 0, departing = false;
+let departing = false;
+const art = createArt(import.meta.env.BASE_URL, () => settleDeparture());
+const canDepart = () => !!renderer && art.has(game.characterId);
 function resetInput() {
   input.reset();
-  burstRequest = signatureRequest = null;
+  wanted.burst = wanted.signature = 0;
 }
 function tone(event) {
   const weapon = ['swing', 'blade-impact'].includes(event) ? 'sword' : ['ember-shot', 'ember-impact'].includes(event) ? 'ember' : ['rune-hit', 'pulse'].includes(event) ? 'orbit' : null;
   if (settings.sound) audio.play(event, weapon ? specializationFor(game, weapon) : null, isEvolvedWeapon(game, weapon));
 }
-function requestBurst() { if (canBurst(game)) burstRequest = input.vector(); }
-function requestSignature() { if (canReleaseSignature(game)) signatureRequest = input.vector(); }
+const request = action => { if (game.phase === 'playing') wanted[action] = performance.now(); };
+const READY = { burst: canBurst, signature: canReleaseSignature };
+function commandNow(steer) {
+  const command = { ...steer }, now = performance.now();
+  for (const action of ['burst', 'signature']) if (wanted[action]) {
+    if (READY[action](game)) { command[action] = steer; wanted[action] = 0; }
+    else if (now - wanted[action] > EARLY) wanted[action] = 0;
+  }
+  return command;
+}
 function showDeparture() {
   const button = $('start-game');
   if (!button) return;
-  const waiting = departing && !renderer;
+  const waiting = departing && !canDepart(), progress = art.share(game.characterId);
   button.toggleAttribute('data-waiting', waiting);
   button.setAttribute('aria-busy', String(waiting));
-  button.style.setProperty('--art', String(artProgress));
-  button.querySelector('.depart-label').textContent = waiting ? `숲길을 여는 중 ${Math.round(artProgress * 100)}%` : '숲에 들어가기';
+  button.style.setProperty('--art', String(progress));
+  button.querySelector('.depart-label').textContent = waiting ? `숲길을 여는 중 ${Math.round(progress * 100)}%` : '숲에 들어가기';
+}
+// A departure pressed early leaves by itself; nobody has to press twice. It
+// never leaves without the player watching: another companion, the settings or
+// another window calls it off.
+function settleDeparture() {
+  if (!departing || !canDepart()) return showDeparture();
+  if (game.phase === 'ready' && campView === 'prepare' && !settings.isOpen) start(); else stayInCamp();
+}
+function stayInCamp() {
+  departing = false;
+  showDeparture();
 }
 function start() {
-  if (!renderer) { departing = true; settings.wakeSound(); showDeparture(); return; }
+  if (!canDepart()) {
+    const hero = game.characterId;
+    departing = true; settings.wakeSound(); showDeparture();
+    art.open(hero).catch(error => { if (departing && game.characterId === hero) lostTheWay(error); });
+    return;
+  }
   departing = false;
   hud.clear(); rerollFeedback = false;
   resultReturn = null; pauseSection = 'equipment';
-  game.runId ??= crypto.randomUUID();
+  // Pages opened over plain http, such as a phone on the same network, have no randomUUID.
+  game.runId ??= crypto.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
   renderer?.clearCelebration();
   settings.wakeSound();
   resetInput();
@@ -159,6 +192,8 @@ function selectCharacter(id) {
   profile.inheritances[id] = runPreparation(profile, id).inheritance;
   profile.experiment = validExperiment(id, profile.experiment);
   persist();
+  departing = false;
+  art.open(id).catch(() => {}); // The one just chosen comes before the rest.
   camp(`[data-character="${id}"]`);
 }
 function prepareExperiment(key) {
@@ -205,10 +240,20 @@ function openCodexEntry(id) {
   const entry = codexEntries(profile).find(entry => entry.id === id);
   if (!entry || game.phase !== 'ready') return;
   codexFilter = entry.group; codexSelection = id; codexDetailOpen = true; openCodex();
+  focusCodexEntry(id);
+}
+// A phone shows one entry at a time, so the reader lands on its page; a wide
+// screen keeps the grid beside it, so they land on its card.
+function focusCodexEntry(id) {
   requestAnimationFrame(() => {
     if (game.phase !== 'ready' || campView !== 'codex') return;
-    if (matchMedia('(max-width:680px)').matches) $('panel').querySelector('.codex-detail h2')?.focus({preventScroll:true});
-    else { const card=$('panel').querySelector(`[data-codex-entry="${id}"]`); card?.scrollIntoView({block:'nearest'}); card?.focus({preventScroll:true}); }
+    if (matchMedia('(max-width:680px)').matches) {
+      $('panel').querySelector('.codex-detail h2')?.focus({preventScroll: true});
+      $('panel').querySelector('.codex-layout').scrollTop = 0;
+    } else {
+      const card = $('panel').querySelector(`[data-codex-entry="${id}"]`);
+      card?.scrollIntoView({block: 'nearest'}); card?.focus({preventScroll: true});
+    }
   });
 }
 function changePreparation(section) {
@@ -343,13 +388,8 @@ function updateCodex(filter, entry) {
   lastPhase = null; syncPhase();
   $('panel').querySelector('.codex-grid').scrollTop = filter ? 0 : gridScroll;
   $('panel').querySelector('.codex-layout').scrollTop = filter ? 0 : bodyScroll;
-  requestAnimationFrame(() => {
-    if (game.phase !== 'ready' || campView !== 'codex') return;
-    if (entry && matchMedia('(max-width:680px)').matches) {
-      $('panel').querySelector('.codex-detail h2')?.focus({preventScroll: true});
-      $('panel').querySelector('.codex-layout').scrollTop = 0;
-    } else $('panel').querySelector(filter ? `[data-codex-filter="${filter}"]` : `[data-codex-entry="${entry}"]`)?.focus({preventScroll: true});
-  });
+  if (entry) focusCodexEntry(entry);
+  else requestAnimationFrame(() => $('panel').querySelector(`[data-codex-filter="${filter}"]`)?.focus({preventScroll: true}));
 }
 function pause() {
   if (pauseGame(game)) {
@@ -358,24 +398,14 @@ function pause() {
     syncPhase();
   }
 }
-function resume() {
-  settings.wakeSound();
-  resetInput();
-  resumeGame(game);
-  syncPhase();
-  last = 0;
-  accumulator = 0;
-}
-function closePreview() {
-  if (!closeEncounterPreview(game)) return;
-  settings.wakeSound(); resetInput(); last = 0; accumulator = 0;
+// Out of whatever was open and into the fight, with no time or press carried over.
+function backToFight() {
+  settings.wakeSound(); resetInput(); last = 0;
   lastPhase = null; syncPhase();
 }
-function leaveChest() {
-  if (!closeChest(game)) return;
-  settings.wakeSound(); resetInput(); last = 0; accumulator = 0;
-  lastPhase = null; syncPhase();
-}
+function resume() { resumeGame(game); backToFight(); }
+function closePreview() { if (closeEncounterPreview(game)) backToFight(); }
+function leaveChest() { if (closeChest(game)) backToFight(); }
 // Only the artwork moves. The valid choice takes effect immediately and input
 // resumes through syncPhase; this never delays or replays a gameplay mutation.
 function captureChoice(key) {
@@ -466,8 +496,17 @@ function placeResultPlan() {
   else $('panel').querySelector('.result-ledger .run-notes').before(plan);
   focused?.focus({preventScroll:true});
 }
+// Kept the moment a run ends: closing the window during the last scene loses nothing.
+function keepRecord() {
+  if (game.phase !== 'ended' || game.resultRewards) return;
+  const best = game.kills > profile.bestKills, { profile: next, added, ...found } = recordRun(profile, game);
+  profile = next;
+  game.resultRewards = { ...found, record: added && best };
+  if (added) persist();
+}
 function syncPhase() {
   if(branchDialog?.open && game.phase !== 'upgrade') branchDialog.close();
+  keepRecord();
   if (game.phase === 'ended' && ['defeat', 'victory'].includes(game.outcome)) {
     game.endAt ??= performance.now();
     game.endAge = (performance.now() - game.endAt) / 1000;
@@ -540,7 +579,7 @@ function syncPhase() {
     $('panel').querySelector('[data-preview-branches]')?.addEventListener('click',event=>{
       if(branchDialog?.open) return;
       const trigger=event.currentTarget;
-      branchDialog=openBranchPreview({branches:previewBranches,characterId:game.characterId,art:previewArt,preferences:settings.preferences,onClose:()=>{
+      branchDialog=openBranchPreview({branches:previewBranches,characterId:game.characterId,art,preferences:settings.preferences,onClose:()=>{
         branchDialog=null;
         if(trigger.isConnected) trigger.focus({preventScroll:true});
       }});
@@ -563,21 +602,13 @@ function syncPhase() {
   } else if (game.phase === 'event') {
     panel(curseScreen(game));
     $('close-chest').onclick = leaveChest;
-    for (const [id, accept] of [['accept-curse',true],['decline-curse',false]]) $(id).onclick = () => { if (chooseCurse(game,accept)) { settings.wakeSound(); resetInput(); lastPhase=null; syncPhase(); } };
+    for (const [id, accept] of [['accept-curse',true],['decline-curse',false]]) $(id).onclick = () => { if (chooseCurse(game, accept)) backToFight(); };
   } else if (game.phase === 'paused') {
     panel(pauseScreen(game, { section: pauseSection, preferences: settings.preferences, sound: settings.sound }), true);
     $('resume-game').onclick = resume;
     bindPauseTabs(); settings.bind($('panel'));
   } else if (game.phase === 'ended') {
-    const record = game.kills > profile.bestKills;
-    const saved = recordRun(profile, game);
-    profile = saved.profile;
-    if (saved.added) {
-      game.resultRewards = { discoveries: saved.discoveries, unlocked: saved.unlocked, challenges: saved.challenges, mastery: saved.mastery, record };
-      persist();
-    }
-    const rewards = game.resultRewards ?? saved;
-    panel(resultScreen(game, profile, { rewards, storageWarning }), true);
+    panel(resultScreen(game, profile, { rewards: game.resultRewards, storageWarning }), true);
     $('panel').classList.add('is-result');
     placeResultPlan();
     $('restart-game').onclick = restart;
@@ -588,16 +619,7 @@ function syncPhase() {
         details: ['.run-notes', '.battle-record'].filter(selector => $('panel').querySelector(selector)?.open)};
       campSection = 'prepare'; codexFilter = entry.group; codexSelection = id; codexDetailOpen = true;
       camp(); resultReturn = previous; openCodex();
-      requestAnimationFrame(() => {
-        if (game.phase !== 'ready' || campView !== 'codex') return;
-        if (matchMedia('(max-width:680px)').matches) {
-          $('panel').querySelector('.codex-detail h2')?.focus({preventScroll: true});
-          $('panel').querySelector('.codex-layout').scrollTop = 0;
-        } else {
-          const card = $('panel').querySelector(`[data-codex-entry="${id}"]`);
-          card?.scrollIntoView({block: 'nearest'}); card?.focus({preventScroll: true});
-        }
-      });
+      focusCodexEntry(id);
     };
     $('panel').querySelectorAll('[data-result-entry]').forEach(button => button.addEventListener('click', () => {
       const id = button.dataset.resultEntry;
@@ -635,30 +657,14 @@ function tick(now) {
     accumulator += dt;
     const steer = input.vector();
     while (accumulator >= 1 / 60 && game.phase === 'playing') {
-      const command = qaPilot ? qaPilot.move(game) : { ...steer };
-      if (!qaPilot && burstRequest) { command.burst = burstRequest; burstRequest = null; }
-      if (!qaPilot && signatureRequest) { command.signature = signatureRequest; signatureRequest = null; }
-      updateGame(game, 1 / 60, command);
+      updateGame(game, 1 / 60, qaPilot ? qaPilot.move(game) : commandNow(steer));
       accumulator -= 1 / 60;
     }
   }
   if (game.events.length) {
     const events = new Set(game.events);
-    if (events.has('event-ready')) hud.notice('숲의 사건 발견 · 방향 안내를 따라가 보세요', true);else if (events.has('event-expired')) hud.notice('미완료 사건이 사라졌어요 · 다음 대결을 준비하세요');else if (events.has('curse')) hud.notice('저주 시작 · 18초 동안 살아남으세요', true);else if (events.has('recovery-ready')) hud.notice('숲의 열매가 열렸어요 · 가까이 가면 체력 +25');else if (events.has('boss-arrival')) hud.notice('재의 군주 출현 · 공격 예고를 보고 빈틈을 노리세요', true);else if (events.has('elite')) hud.notice(`${game.enemies.find(e => e.champion && e.hp > 0)?.name ?? '정예'} 출현 · ${CHAMPIONS.find(c => c.id === game.enemies.find(e => e.champion && e.hp > 0)?.champion)?.tip ?? '처치하면 체력 회복'}`, true);
-    if (events.has('elite-break')) hud.notice('정예 격파 · 체력 +15 · 주변 경험치가 모여요');
-    else if (events.has('swarm-cleared')) hud.notice('무리 돌파 · 경험치가 모여요 · 다음 전투를 준비하세요');
-    else if (events.has('swarm-arrival') && !events.has('elite') && !events.has('boss-arrival')) hud.notice(game.night.arrival ?? (game.swarms.active?.marching ? '대열이 길을 가로막아요 · 틈으로 피하거나 공격으로 뚫으세요' : '무리가 몰려와요 · 빈 쪽으로 피하거나 한꺼번에 베어내세요'));
-    if (events.has('wisp')) hud.notice('등불 버섯 발견 · 달아나기 전에 처치하면 경험치가 많아요', true);
-    else if (events.has('wisp-caught')) hud.notice('등불 버섯 처치 · 경험치가 모여요');
-    else if (events.has('wisp-gone')) hud.notice('등불 버섯이 숲으로 사라졌어요');
-    if (events.has('boss-rite')) hud.notice(SOVEREIGN_RITES[game.night.sovereign], true);
-    if (events.has('learn-spore')) hud.notice('버섯의 포자 · 점선 원이 차오르면 밖으로 이동하세요');
-    else if (events.has('learn-hound')) hud.notice('사냥개 준비 · 옆으로 피하거나 몸을 향해 돌파해 끊으세요');
-    else if (events.has('learn-giant')) hud.notice('거인 준비 · 원 밖으로 피하거나 몸을 향해 돌파해 끊으세요');
-    else if (events.has('learn-lure')) hud.notice('적의 공격에는 다른 적도 맞아요 · 적들 사이로 유인해 보세요', true);
-    else if (events.has('learn-opening')) hud.notice('빈틈 · 금빛 고리가 있는 적은 피해를 더 받아요', true);
-    if (events.has('interrupt') && !events.has('boss-arrival') && !events.has('elite-break')) hud.notice('공격 끊음 · 빈틈이 생기고 돌파가 더 빨리 돌아와요');
-    if (events.has('signature-blocked')) hud.notice('고유기 충전 유지 · 투사체가 지나간 뒤 다시 발동하세요');
+    for (const { text, news } of noticesFor(events, game)) hud.notice(text, news);
+    knock(events);
     if (events.has('relic-ready')) events.add('evolve');
     for (const event of selectAudioEvents(events)) tone(event);
     if (events.has('xp')) tone('xp'); // Quiet, on its own lane, under the fight.
@@ -691,8 +697,8 @@ function readGamepad(now) {
     input.lean(pad.x, pad.y); steering = true;
     if (pad.pressed.has('start')) pause();
     else if (pad.pressed.has('confirm') && nearbyChest(game)) $('open-chest').click();
-    else if (pad.pressed.has('confirm') || pad.pressed.has('burst')) requestBurst();
-    else if (pad.pressed.has('skill')) requestSignature();
+    else if (pad.pressed.has('confirm') || pad.pressed.has('burst')) request('burst');
+    else if (pad.pressed.has('skill')) request('signature');
     return;
   }
   input.lean(0, 0);
@@ -767,9 +773,9 @@ document.addEventListener('keydown', event => {
   if(['upgrade','relic'].includes(game.phase)&&key===' '&&event.target.closest?.('[data-upgrade],[data-relic]')){event.preventDefault();return;}
   if(game.phase==='playing'&&key===' '&&!event.repeat){
     if(event.target.closest?.('button')&&event.target!==$('burst'))return;
-    event.preventDefault();requestBurst();return;
+    event.preventDefault();request('burst');return;
   }
-  if(game.phase==='playing'&&key==='e'&&!event.repeat){event.preventDefault();requestSignature();return;}
+  if(game.phase==='playing'&&key==='e'&&!event.repeat){event.preventDefault();request('signature');return;}
   if (game.phase === 'playing' && input.hold(event)) event.preventDefault();
 });
 document.addEventListener('keyup', event => {
@@ -779,19 +785,26 @@ document.addEventListener('keyup', event => {
 window.addEventListener('blur', () => {
   resetInput();
   pause();
+  stayInCamp();
 });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     audio.suspend();
     resetInput();
     pause();
+    stayInCamp();
   } else if (['ready', 'ended'].includes(game.phase) && audio.state() === 'suspended') settings.wakeSound();
 });
 $('open-chest').onclick = () => { if (openChest(game)) { resetInput(); lastPhase=null; syncPhase(); } };
 $('preview-rewards').onclick = () => { if (inspectEncounter(game)) { audio.suspend(); resetInput(); lastPhase=null; syncPhase(); } };
 $('pause').onclick = pause;
-$('burst').onclick = requestBurst;
-$('release-signature').onclick = requestSignature;
+// The two action buttons answer as the finger lands, not as it lifts, and a
+// mouse press leaves the keyboard on the field.
+for (const [id, action] of [['burst', 'burst'], ['release-signature', 'signature']]) {
+  $(id).addEventListener('pointerdown', event => { if (!event.button) request(action); });
+  $(id).addEventListener('mousedown', event => event.preventDefault());
+  $(id).addEventListener('click', event => { if (!event.detail) request(action); });
+}
 $('pause').innerHTML = icon('pause');
 $('sound').onclick = settings.toggleSound;
 $('weapons').onclick = event => {
@@ -821,33 +834,38 @@ if (import.meta.env.DEV && (visualPreview || new URLSearchParams(location.search
     }
   };
 }
-function openBattlefield(art) {
-  previewArt = art;
+function openBattlefield() {
   renderer = createRenderer($('world'), art, settings.preferences);
-  document.body.dataset.art = 'ready';
-  if (import.meta.env.DEV) {
-    if (visualPreview) {
-      window.__ASH_QA__.scenario(previewScene);
-      if (['action-readability', 'projectile-readability'].includes(previewScene) || previewScene.startsWith('chain-five-contact-')) $('overlay').style.visibility = 'hidden';
-    }
-    const scene = new URLSearchParams(location.search).get('scene');
-    if (window.__ASH_QA__ && ['action-readability', 'projectile-readability', 'boss-practice'].includes(scene)) {
-      window.__ASH_QA__.scenario(scene);
-      if (scene !== 'boss-practice') $('overlay').style.visibility = 'hidden';
-    }
+  settleDeparture();
+}
+function lostTheWay(error) {
+  departing = false;
+  document.body.dataset.art = 'failed';
+  panel(`<p class="eyebrow">잠시 길이 끊겼어요</p><h1 id="panel-title">숲을 불러오지 못했어요</h1><p class="panel-lead">인터넷 연결을 확인한 뒤 다시 시도해 주세요.</p><div class="panel-actions"><button id="retry" class="primary">다시 불러오기</button></div>`, true);
+  $('retry').onclick = () => location.reload();
+  console.error(error);
+}
+// What a run needs later keeps arriving behind it, and tries again if a weak
+// connection drops it: the fight goes on without waiting.
+function bringTheRest() {
+  art.rest().then(() => {
+    document.body.dataset.art = 'ready';
+    if (import.meta.env.DEV) stageRequestedScene();
+  }, () => setTimeout(bringTheRest, 8000));
+}
+function stageRequestedScene() {
+  if (visualPreview) {
+    window.__ASH_QA__.scenario(previewScene);
+    if (['action-readability', 'projectile-readability'].includes(previewScene) || previewScene.startsWith('chain-five-contact-')) $('overlay').style.visibility = 'hidden';
   }
-  // A departure pressed early leaves by itself; nobody has to press twice.
-  if (departing && game.phase === 'ready' && campView === 'prepare') start();
-  else { departing = false; showDeparture(); }
+  const scene = new URLSearchParams(location.search).get('scene');
+  if (window.__ASH_QA__ && ['action-readability', 'projectile-readability', 'boss-practice'].includes(scene)) {
+    window.__ASH_QA__.scenario(scene);
+    if (scene !== 'boss-practice') $('overlay').style.visibility = 'hidden';
+  }
 }
 function loadBattlefield() {
-  loadArt(import.meta.env.BASE_URL, (loaded, total) => { artProgress = loaded / total; showDeparture(); })
-    .then(prepareArt).then(openBattlefield).catch(error => {
-      document.body.dataset.art = 'failed';
-      panel(`<p class="eyebrow">잠시 길이 끊겼어요</p><h1 id="panel-title">숲을 불러오지 못했어요</h1><p class="panel-lead">인터넷 연결을 확인한 뒤 다시 시도해 주세요.</p><div class="panel-actions"><button id="retry" class="primary">다시 불러오기</button></div>`, true);
-      $('retry').onclick = () => location.reload();
-      console.error(error);
-    });
+  art.open(game.characterId).then(() => { openBattlefield(); bringTheRest(); }).catch(lostTheWay);
 }
 syncPhase();
 requestAnimationFrame(tick);

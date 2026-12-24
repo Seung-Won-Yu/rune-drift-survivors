@@ -209,20 +209,20 @@ test('departure mission follows explicit goals, companion unlocks and earned rew
 test('display preferences are isolated from progress and tolerate unavailable storage', () => {
   const values=new Map([['ash-profile-v1','saved-progress']]);
   const storage={getItem:key=>values.get(key),setItem:(key,value)=>values.set(key,value)};
-  assert.deepEqual(loadPreferences(storage),{motion:'system',damageNumbers:true,music:6,effects:10});
-  assert.equal(savePreferences(storage,{motion:'reduced',damageNumbers:false,music:0,effects:3}),true);
-  assert.deepEqual(loadPreferences(storage),{motion:'reduced',damageNumbers:false,music:0,effects:3});
+  assert.deepEqual(loadPreferences(storage),{motion:'system',damageNumbers:true,haptics:true,music:6,effects:10});
+  assert.equal(savePreferences(storage,{motion:'reduced',damageNumbers:false,haptics:false,music:0,effects:3}),true);
+  assert.deepEqual(loadPreferences(storage),{motion:'reduced',damageNumbers:false,haptics:false,music:0,effects:3});
   // A save from before the volume sliders keeps its choices and gains the usual levels.
   values.set(PREFERENCES_KEY,'{"motion":"reduced","damageNumbers":false}');
-  assert.deepEqual(loadPreferences(storage),{motion:'reduced',damageNumbers:false,music:6,effects:10});
+  assert.deepEqual(loadPreferences(storage),{motion:'reduced',damageNumbers:false,haptics:true,music:6,effects:10});
   values.set(PREFERENCES_KEY,'{"music":99,"effects":"loud"}');
-  assert.deepEqual(loadPreferences(storage),{motion:'system',damageNumbers:true,music:6,effects:10});
+  assert.deepEqual(loadPreferences(storage),{motion:'system',damageNumbers:true,haptics:true,music:6,effects:10});
   assert.equal(values.get('ash-profile-v1'),'saved-progress');
   values.set(PREFERENCES_KEY,'{broken');
-  assert.deepEqual(loadPreferences(storage),{motion:'system',damageNumbers:true,music:6,effects:10});
+  assert.deepEqual(loadPreferences(storage),{motion:'system',damageNumbers:true,haptics:true,music:6,effects:10});
   const blocked={getItem(){throw Error('denied');},setItem(){throw Error('denied');}};
   assert.equal(savePreferences(blocked,{motion:'reduced'}),false);
-  assert.deepEqual(loadPreferences(blocked),{motion:'system',damageNumbers:true,music:6,effects:10});
+  assert.deepEqual(loadPreferences(blocked),{motion:'system',damageNumbers:true,haptics:true,music:6,effects:10});
   assert.equal(reduceMotion({motion:'system'},true),true);
   assert.equal(reduceMotion({motion:'system'},false),false);
   assert.equal(reduceMotion({motion:'reduced'},false),true);

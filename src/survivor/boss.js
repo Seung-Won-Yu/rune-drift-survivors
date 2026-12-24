@@ -25,6 +25,8 @@ export const BOSS = {
   quakeSpan: .64
 };
 export const bossChargeLength = pattern => pattern?.length ?? BOSS.chargeLength;
+// When the last blow of an attack has landed, and the sovereign starts to rest.
+export const strikeEnd = pattern => BOSS.windup + ({ charge: BOSS.chargeDuration, quake: BOSS.quakeSpan }[pattern.kind] ?? 0);
 export function bossAttackLabel(boss, thornsActive = false) {
   if (!boss) return '';
   if (boss.entrance > 0) return '재의 군주가 깨어나요';
@@ -32,9 +34,9 @@ export function bossAttackLabel(boss, thornsActive = false) {
   if ((!boss.pattern || boss.pattern.age >= BOSS.windup) && thornsActive &&
     !(boss.pattern?.kind === 'charge' && boss.pattern.age < BOSS.windup + BOSS.chargeDuration)) return '가시 잔류 · 탄 사이로 이동하세요';
   if (!boss.pattern) return boss.hp <= boss.maxHp / 2 ? '격노 · 다음 공격 대비' : '다음 공격 대비';
-  if (boss.pattern.kind === 'quake' && boss.pattern.age < BOSS.windup + BOSS.quakeSpan) return '내려찍기 예고 · 원 밖으로 이동하세요';
+  if (boss.pattern.kind === 'quake' && boss.pattern.age < strikeEnd(boss.pattern)) return '내려찍기 예고 · 원 밖으로 이동하세요';
   if (boss.pattern.age >= BOSS.windup) return boss.pattern.kind === 'charge'
-    ? boss.pattern.age < BOSS.windup + BOSS.chargeDuration ? '돌진 중 · 경로에서 벗어나세요' : '돌진 후 빈틈 · 지금 공격하세요'
+    ? boss.pattern.age < strikeEnd(boss.pattern) ? '돌진 중 · 경로에서 벗어나세요' : '돌진 후 빈틈 · 지금 공격하세요'
     : '공격 후 빈틈';
   return boss.pattern.kind === 'charge' ? '돌진 예고 · 선 옆으로 피하세요' : '가시 예고 · 탄 사이로 이동하세요';
 }
@@ -96,7 +98,7 @@ export function updateBoss(game, boss, dt, hurt, effect, strike) {
       spot.hit = true;
       game.events.push('slam');
       effect(game, { kind: 'slam', x: spot.x, y: spot.y, fromX: boss.x, fromY: boss.y, range: BOSS.quakeRadius, life: .38 });
-      strike?.(boss, 'quake', null, other => Math.hypot(other.x - spot.x, other.y - spot.y) <= BOSS.quakeRadius + other.radius * .7, null, spot);
+      strike?.(boss, 'quake', null, other => Math.hypot(other.x - spot.x, other.y - spot.y) <= BOSS.quakeRadius + other.radius * .7, pattern.tally ??= { ids: [], fallen: 0 }, spot);
       if (Math.hypot(p.x - spot.x, p.y - spot.y) <= BOSS.quakeRadius + 12) hurt(game, BOSS.quakeDamage, 'quake', spot);
       if (game.phase === 'ended') return;
     }
@@ -134,8 +136,7 @@ export function updateBoss(game, boss, dt, hurt, effect, strike) {
     });
     game.events.push('boss-thorns');
   }
-  const duration = BOSS.windup + (pattern.kind === 'charge' ? BOSS.chargeDuration : pattern.kind === 'quake' ? BOSS.quakeSpan : 0) + BOSS.recovery;
-  if (pattern.age >= duration) {
+  if (pattern.age >= strikeEnd(pattern) + BOSS.recovery) {
     if (pattern.kind === 'charge' && boss.enraged && game.night?.sovereign === 'spore') for (const part of [.2, .6, 1])
       game.spores.push({ x: pattern.x + Math.cos(pattern.angle) * bossChargeLength(pattern) * part, y: pattern.y + Math.sin(pattern.angle) * bossChargeLength(pattern) * part, age: 0, royal: true });
     boss.pattern = null;

@@ -50,7 +50,7 @@ export function sceneryIn(left, top, right, bottom) {
   return found.sort((a, b) => (a.kind === 'ring' ? -1e9 : a.y) - (b.kind === 'ring' ? -1e9 : b.y));
 }
 export const lampOf = prop => prop.kind === 'lantern'
-  ? { x: prop.x + (prop.flip ? -LAMP.x : LAMP.x), y: prop.y + LAMP.y, foot: prop.y } : null;
+  ? { x: prop.x + (prop.flip ? -LAMP.x : LAMP.x), y: prop.y + LAMP.y } : null;
 /** Each painting on its own sheet, so it can be copied without its neighbours. */
 export function cutScenery(atlas) {
   return Object.fromEntries(Object.entries(ART).map(([kind, [x, y, w, h]]) => {

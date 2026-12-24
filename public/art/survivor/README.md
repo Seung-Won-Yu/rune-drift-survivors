@@ -2,7 +2,7 @@
 
 ## Active files
 
-The game loads nine battle images: `forest-ground-v1`, `forest-props-v1`, `mushroom-v1`, `hound-motion-v1`, `giant-motion-v1`, `ash-sovereign-motion-v1` and the three `hero-*-motion-v1` sheets (all WebP). The outpost adds `forest-outpost-v1`, one `portrait-*-v1` and the small `companion-*-v1` figures.
+The game loads nine battle images: `forest-ground-v1`, `forest-props-v1`, `mushroom-v1`, `hound-motion-v1`, `giant-motion-v1`, `ash-sovereign-motion-v1` and the three `hero-*-motion-v1` sheets (all WebP). A run leaves as soon as the ground, props, mushroom, hound, giant and the chosen companion have arrived; the other two companions and the sovereign follow one at a time. The outpost adds `forest-outpost-v1`, one `portrait-*-v1` and the small `companion-*-v1` figures.
 
 - `companion-ash-v1.webp`, `companion-ember-v1.webp`, `companion-grove-v1.webp`: one standing pose each, cut from the existing `hero-*.png` atlases for the companion list, codex and rewards.
 - `mushroom-v1.webp`: the mushroom row of the existing `enemies.png`, re-encoded.

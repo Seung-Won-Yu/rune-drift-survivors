@@ -10,6 +10,7 @@ import { nearestRecovery, RECOVERY } from './field.js';
 import { RUN_SECONDS } from './game.js';
 import { combatPacing } from './pacing.js';
 import { championStatus } from './champions.js';
+import { createNoticeLine } from './notices.js';
 import { BURST, canBurst, burstCooldown } from './burst.js';
 import { evolutionGuidance } from './field-guide.js';
 import { goalProgress } from './goals.js';
@@ -22,7 +23,11 @@ const $ = id => document.getElementById(id);
 const recipe = (name, parts, chosen) => `<strong>${chosen ? '<small>목표</small> ' : ''}${name}</strong>${parts.map(part => `<span class="recipe-part${part.done ? ' is-done' : ''}" role="img" aria-label="${part.name} ${part.value}/${part.target}">${icon(part.sign)}<b>${part.done ? '✓' : `${part.value}/${part.target}`}</b></span>`).join('')}`;
 
 export function createHud(settings) {
-  let earned = null, noticeUntil = 0, newsUntil = 0, waiting = '';
+  let earned = null, tickedAt = 0;
+  const lines = createNoticeLine(text => {
+    if (text) $('notice').textContent = text;
+    $('notice').classList.toggle('show', !!text);
+  });
   let beltKey = '', hintShown = '';
   const coarse = matchMedia('(pointer:coarse)');
   const hand = () => document.body.dataset.input === 'pad' ? 'pad' : coarse.matches ? 'touch' : 'keys';
@@ -42,16 +47,8 @@ export function createHud(settings) {
       heroMark.innerHTML = portrait(game.characterId);
     }
     const ability = signatureState(game);
-    $('signature').dataset.state = ability.state;
-    $('signature').style.setProperty('--signature-color', ability.color);
-    $('signature-name').textContent = ability.name;
-    $('signature-state').textContent = ability.label;
-    $('signature-meter').firstElementChild.style.width = `${ability.value * 100}%`;
-    $('signature-meter').setAttribute('aria-valuenow', String(Math.round(ability.value * 100)));
-    $('signature-meter').setAttribute('aria-valuetext', `${ability.name} · ${ability.label} · ${ability.action}`);
-    $('signature').title = ability.description;
     const skill=$('release-signature'),skillReady=canReleaseSignature(game);
-    skill.disabled=!skillReady;skill.classList.toggle('is-ready',skillReady);
+    skill.setAttribute('aria-disabled',String(!skillReady));skill.classList.toggle('is-ready',skillReady);
     skill.style.setProperty('--signature-color',ability.color);
     skill.style.setProperty('--burst-ready',String(game.signature.charge));
     $('signature-control-name').textContent=ability.control;
@@ -101,8 +98,6 @@ export function createHud(settings) {
     $('level-badge').textContent = `LV ${game.level}`;
     $('clock').textContent = formatTime(Math.max(0, RUN_SECONDS - game.time));
     $('kills').textContent = game.kills;
-    $('xp-label').textContent = `${game.xp >= game.xpNeed ? '성장 준비' : '다음 성장'} · LV ${game.level + 1}`;
-    $('xp-text').textContent = `${Math.round(game.xp * 10) / 10} / ${game.xpNeed}`;
     $('xp-bar').classList.toggle('is-fed', game.time - (game.pickup?.at ?? -1) < .22);
     $('xp-bar').firstElementChild.style.width = `${Math.min(100, game.xp / game.xpNeed * 100)}%`;
     $('xp-bar').setAttribute('aria-valuenow', String(Math.round(Math.min(100, game.xp / game.xpNeed * 100))));
@@ -111,7 +106,7 @@ export function createHud(settings) {
     $('phase-label').textContent = championStatus(game) ?? (['rest', 'evolution', 'surge', 'champion', 'harvest'].includes(pacing.kind) ? `${pacing.label} · ${Math.ceil(pacing.remaining)}초` : pacing.label);
     $('phase-label').dataset.pacing = pacing.kind;
     const remaining=burstCooldown(game),ready=canBurst(game),burst=$('burst');
-    burst.disabled=!ready;burst.classList.toggle('is-ready',ready);
+    burst.setAttribute('aria-disabled',String(!ready));burst.classList.toggle('is-ready',ready);
     burst.style.setProperty('--burst-ready',String(1-Math.min(1,remaining/BURST.cooldown)));
     $('burst-state').textContent=remaining>0?`${remaining.toFixed(1)}초`:{touch:'준비',pad:'A',keys:'Space'}[hand()];
     burst.setAttribute('aria-label',ready?'돌파 · Space':`돌파 준비 중 · ${remaining.toFixed(1)}초`);
@@ -136,15 +131,6 @@ export function createHud(settings) {
       $('weapons').innerHTML = loadout.map(w => w.rank ? `<button type="button" data-inspect-weapon="${w.family}" class="weapon-slot${w.branch ? ' is-specialized' : ''}${w.evolution ? ' is-evolved' : ''}${w.ready ? ' is-ready' : ''}" data-weapon="${w.family}" data-weapon-art="${w.art}" style="--tone:${w.color}" aria-label="${w.label}" title="${w.label} · 장비 살펴보기">${collectionArt(w.art)}${w.stageLabel ? `<small class="weapon-state" aria-hidden="true">${w.stageLabel}</small>` : ''}<span aria-hidden="true">${w.rank}</span></button>` : `<div class="weapon-slot is-empty" aria-label="빈 무기 슬롯"><span aria-hidden="true">+</span></div>`).join('');
     }
   }
-  // News of the run (who arrived, what opened) holds the line for a moment;
-  // a tip that lands on top of it follows instead of replacing it.
-  function notice(text, news = false) {
-    const now = performance.now();
-    if (!news && now < newsUntil) { waiting = text; return; }
-    $('notice').textContent = text; waiting = '';
-    noticeUntil = now + 2600; newsUntil = news ? now + 1500 : 0;
-    $('notice').classList.add('show');
-  }
   function showReceipt(game, receipt) {
     if (!receipt) return;
     earned = {game, receipt, pendingChoice: game.xp >= game.xpNeed, until: game.time + (receipt.kind === 'evolution' || receipt.kind === 'relic' ? 4.5 : 3.2)};
@@ -153,20 +139,20 @@ export function createHud(settings) {
     node.innerHTML = `<span class="receipt-art" aria-hidden="true">${collectionArt(receipt.art)}</span><span><small>${receipt.label}</small><strong>${receipt.name}</strong><span>${receipt.detail}</span></span>`;
   }
   function clear() {
-    earned = null; noticeUntil = newsUntil = 0; waiting = '';
+    earned = null; lines.clear();
     $('reward-notice').hidden = true;
     $('reward-notice').textContent = '';
     $('notice').textContent = '';
-    $('notice').classList.remove('show');
   }
-  // Brief messages retire on their own clock, every frame.
+  // Brief messages keep a clock of their own that stops with the fight, so a
+  // line is not spent behind the growth cards.
   function retire(game, now) {
+    if (game.phase === 'playing') lines.pass(Math.min(100, now - tickedAt));
+    tickedAt = now;
     $('reward-notice').hidden = !earned || earned.game !== game || game.phase !== 'playing' || game.time >= earned.until;
-    if (waiting && now >= newsUntil) notice(waiting);
-    else if (now > noticeUntil) $('notice').classList.remove('show');
   }
   return {
-    update, notice, showReceipt, clear, retire,
+    update, notice: lines.say, showReceipt, clear, retire,
     // The choice just made, while another one is already waiting.
     previousChoice: game => earned?.game === game && earned.pendingChoice ? earned.receipt : null
   };

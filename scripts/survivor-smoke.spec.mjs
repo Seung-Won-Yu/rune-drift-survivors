@@ -16,7 +16,6 @@ for(const viewport of [{width:1280,height:720},{width:320,height:568},{width:740
   await expect(page.getByRole('button',{name:'이 전투법으로 준비',exact:true})).toBeVisible();
   const before=await snapshot(page);expect(before.profile.inheritances.ash).toBe('sweep');
   await expect(page.locator('.next-experiment')).toContainText('발견한 전투법');
-  await expect(page.locator('.next-experiment')).toContainText('시작 무기는 1단계');
   const action=page.getByRole('button',{name:'이 전투법으로 준비',exact:true});await action.click();
   const prepared=await snapshot(page);expect(prepared.phase).toBe('ready');
   expect(prepared.profile.selected).toBe('ash');expect(prepared.profile.inheritances.ash).toBe('duelist');
@@ -459,9 +458,9 @@ test.describe('rendered combat priorities',()=>{
   test.use({deviceScaleFactor:2});
   test('a wide sword strike reaches through the crowd while leaving the sector mostly open',async({page})=>{
     const result=await page.evaluate(async()=>{
-      const {createRenderer,loadArt}=await import('/src/survivor/render.js'),{createGame}=await import('/src/survivor/game.js');
+      const {createRenderer,createArt}=await import('/src/survivor/render.js'),{createGame}=await import('/src/survivor/game.js');
       const canvas=document.createElement('canvas');canvas.style.cssText='width:800px;height:680px';document.body.append(canvas);
-      const renderer=createRenderer(canvas,await loadArt('/')),g=createGame(42);g.phase='paused';
+      const renderer=createRenderer(canvas,await createArt('/').rest()),g=createGame(42);g.phase='paused';
       const ctx=canvas.getContext('2d',{willReadFrequently:true});renderer.render(g);const beforePixels=ctx.getImageData(0,0,canvas.width,canvas.height).data;
       g.effects=[{kind:'slash',x:0,y:0,angle:0,range:240,halfAngle:2.15,branch:'sweep',empowered:true,life:.22,age:.06}];
       const before=JSON.stringify(g),{scale}=renderer.render(g),after=ctx.getImageData(0,0,canvas.width,canvas.height).data;
@@ -477,9 +476,8 @@ test.describe('rendered combat priorities',()=>{
   });
   test('authored poses decode, keep planted feet and give a distinct leap and grounded death',async({page})=>{
     const result=await page.evaluate(async()=>{
-      const {loadArt}=await import('/src/survivor/render.js');
-      const {createActorPainter}=await import('/src/survivor/actor-art.js');
-      const progress=[],art=await loadArt('/',(n,total)=>progress.push([n,total])),draw=createActorPainter(art.motion);
+      const {createArt}=await import('/src/survivor/render.js');
+      const arrived=[],art=await createArt('/',key=>arrived.push(key)).rest(),draw=art.actor;
       const canvas=document.createElement('canvas');canvas.width=400;canvas.height=300;const ctx=canvas.getContext('2d',{willReadFrequently:true});
       const capture=(key,index,flip=false,flash=false)=>{
         ctx.clearRect(0,0,400,300);draw(ctx,key,index,200,250,{flip,flash});
@@ -496,9 +494,9 @@ test.describe('rendered combat priorities',()=>{
           draw(ctx,key,index,200,250,{flash:true});
         }
       } finally { document.createElement=create; }
-      return {progress,total:Object.keys(art.motion).length+3,allocations,cacheBytes:draw.cacheBytes,actors:Object.keys(art.motion).map(key=>({key,walk:Array.from({length:key==='boss'?4:8},(_,i)=>capture(key,i)),death:capture(key,23),ready:capture(key,0),flip:capture(key,0,true),hit:capture(key,0,false,true)})),leap:capture('hound',12)};
+      return {arrived,allocations,cacheBytes:draw.cacheBytes(),actors:Object.keys(art.motion).map(key=>({key,walk:Array.from({length:key==='boss'?4:8},(_,i)=>capture(key,i)),death:capture(key,23),ready:capture(key,0),flip:capture(key,0,true),hit:capture(key,0,false,true)})),leap:capture('hound',12)};
     });
-    expect(result.progress.at(-1)).toEqual([result.total,result.total]);
+    expect(result.arrived).toEqual(['ground','props','mushroom','hound','giant','ash','ember','grove','boss']);
     expect(result.allocations,'all pose canvases are ready before combat').toBe(0);
     expect(result.cacheBytes,'all six actors fit the retained RGBA pose budget').toBeLessThan(50*1024**2);
     console.log('authored pose cache MiB',(result.cacheBytes/1024**2).toFixed(2));
@@ -517,10 +515,10 @@ test.describe('rendered combat priorities',()=>{
     test(`player body survives front-row enemies and friendly effects at ${viewport.width}px`,async({page})=>{
       await page.setViewportSize(viewport);
       const result=await page.evaluate(async()=>{
-        const {createRenderer,loadArt}=await import('/src/survivor/render.js');
+        const {createRenderer,createArt}=await import('/src/survivor/render.js');
         const {createGame,spawnEnemy}=await import('/src/survivor/game.js');
         const canvas=document.createElement('canvas');canvas.style.cssText=`width:${innerWidth}px;height:${innerHeight}px;position:absolute;left:0;top:0`;
-        document.body.append(canvas);const renderer=createRenderer(canvas,await loadArt('/'));
+        document.body.append(canvas);const renderer=createRenderer(canvas,await createArt('/').rest());
         const g=createGame(42);g.phase='paused';g.player.invincible=0;
         const capture=()=>{const {scale}=renderer.render(g);const dpr=canvas.width/innerWidth;
           return [...canvas.getContext('2d').getImageData(Math.round(canvas.width/2),Math.round(canvas.height*.53-65*scale*dpr),4,4).data];};
@@ -534,12 +532,12 @@ test.describe('rendered combat priorities',()=>{
     test(`area and boss danger edges remain above occluding actors and effects at ${viewport.width}px`,async({page})=>{
       await page.setViewportSize(viewport);
       const checks=await page.evaluate(async()=>{
-        const {createRenderer,loadArt}=await import('/src/survivor/render.js');
+        const {createRenderer,createArt}=await import('/src/survivor/render.js');
         const {createGame,spawnEnemy,spawnBoss,spawnChampion,SLAM}=await import('/src/survivor/game.js');
         const {CHAMPION_SPORE}=await import('/src/survivor/champions.js');
         const {GIANT,SPORE}=await import('/src/survivor/enemies.js');const {BOSS}=await import('/src/survivor/boss.js');
         const canvas=document.createElement('canvas');canvas.style.cssText=`width:${innerWidth}px;height:${innerHeight}px;position:absolute;left:0;top:0`;
-        document.body.append(canvas);const renderer=createRenderer(canvas,await loadArt('/')),ctx=canvas.getContext('2d'),checks=[];
+        document.body.append(canvas);const renderer=createRenderer(canvas,await createArt('/').rest()),ctx=canvas.getContext('2d'),checks=[];
         for(const kind of ['giant','elite','spore','royal-spore','charge','thorns']){
           const g=createGame(42);g.phase='paused';g.player.invincible=0;let point;
           if(kind==='giant'||kind==='elite'){
@@ -566,9 +564,9 @@ test.describe('rendered combat priorities',()=>{
   }
   test('number clutter stays bounded after clearing a crowd and keeps small hit groups intact',async({page})=>{
     const result=await page.evaluate(async()=>{
-      const {createRenderer,loadArt}=await import('/src/survivor/render.js');const {createGame,spawnEnemy}=await import('/src/survivor/game.js');
+      const {createRenderer,createArt}=await import('/src/survivor/render.js');const {createGame,spawnEnemy}=await import('/src/survivor/game.js');
       const canvas=document.createElement('canvas');canvas.style.cssText='width:800px;height:680px;position:absolute;left:0;top:0';document.body.append(canvas);
-      const renderer=createRenderer(canvas,await loadArt('/')),ctx=canvas.getContext('2d'),draw=ctx.fillText.bind(ctx);let numbers=[];
+      const renderer=createRenderer(canvas,await createArt('/').rest()),ctx=canvas.getContext('2d'),draw=ctx.fillText.bind(ctx);let numbers=[];
       ctx.fillText=(text,...args)=>{if(/^\d+$/.test(String(text)))numbers.push(Number(text));return draw(text,...args);};
       const g=createGame(42);g.phase='paused';
       for(let i=0;i<20;i++)g.effects.push({kind:'damage',x:i*4,y:0,text:i+1,tone:'#ffe0a0',age:.1,life:.55});
@@ -607,14 +605,14 @@ for (const viewport of [{width:1280,height:720},{width:390,height:844},{width:74
     await page.locator('[data-codex-entry="branch:wildfire"]').click();
     await page.locator('[data-prepare-inheritance="wildfire"]').click();
     expect((await snapshot(page)).inheritance).toBe('wildfire');
-    await expect(page.locator('.departure-summary')).toContainText('번지는 불꽃');
+    await expect(page.locator('[data-preparation-tab="inheritance"]')).toContainText('번지는 불꽃');
     await page.locator('[data-character="ash"]').click();expect((await snapshot(page)).inheritance).toBe('sweep');
     const layout=await page.evaluate(()=>({outer:document.documentElement.scrollHeight-innerHeight,start:document.getElementById('start-game').getBoundingClientRect().bottom,height:innerHeight}));
     expect(layout.outer).toBeLessThanOrEqual(1);expect(layout.start).toBeLessThanOrEqual(layout.height);
     await page.screenshot({path:`output/playwright/survivor/rhythm-camp-${viewport.width}.png`});
     await page.getByRole('button',{name:'숲에 들어가기'}).click();
-    await expect(page.locator('#signature-name')).toHaveText('잿빛 결의');
-    await expect(page.locator('#signature-state')).toContainText('적중');
+    await expect(page.locator('#signature-control-name')).toHaveText('결의 검격');
+    await expect(page.locator('#signature-control-state')).toHaveText(/^\d+%$/);
     await page.screenshot({path:`output/playwright/survivor/rhythm-hud-${viewport.width}.png`});
     await page.getByRole('button',{name:'일시정지',exact:true}).click();
     const frozen=await snapshot(page);await page.waitForTimeout(250);expect((await snapshot(page)).signature).toEqual(frozen.signature);
@@ -718,7 +716,7 @@ test('fresh lobby codex shows collection goals without writing records and Escap
   const raw=await page.evaluate(()=>localStorage.getItem('ash-profile-v1'));
   await expect(page.locator('[data-keepsake="bookmark"]')).toBeDisabled();
   await expect(page.locator('.codex-door')).toContainText('1 / 22');
-  await expect(page.locator('.codex-door')).toContainText('전투 발견 0/3');
+  await expect(page.locator('.codex-door')).toHaveAttribute('title',/전투 발견 3개를 모으면/);
   await page.locator('[data-open-codex]').focus();await page.keyboard.press('Enter');
   await expect(page.getByRole('heading',{name:'숲의 도감',exact:true})).toBeVisible();
   await expect(page.locator('.codex-card')).toHaveCount(22);
@@ -1242,6 +1240,46 @@ test('earned companions, selection and journey records survive reload without du
   await expect(page.locator('#hero-name')).toHaveText('불씨술사');
 });
 
+test('the record is kept the moment a run ends, before the closing scene', async ({page}) => {
+  const now = await page.evaluate(() => {
+    window.__ASH_QA__.scenario('record-unlock');
+    return {profile: JSON.parse(localStorage.getItem('ash-profile-v1')), resultHidden: document.getElementById('overlay').hidden};
+  });
+  expect(now.resultHidden).toBe(true); expect(now.profile.runs).toBe(1); expect(now.profile.totalKills).toBe(200);
+  await expect(page.locator('.result-takeaway')).toBeVisible();
+  const later = await page.evaluate(() => JSON.parse(localStorage.getItem('ash-profile-v1')));
+  expect([later.runs, later.totalKills]).toEqual([1, 200]);
+});
+
+test('a breakthrough pressed a moment early leaves when it is ready; one pressed long before does not', async ({page}) => {
+  await scenario(page, 'burst-lane');
+  const uses = async () => (await snapshot(page)).burst.uses, start = await uses();
+  await page.locator('#burst').dispatchEvent('pointerdown');
+  await expect.poll(uses).toBe(start + 1);
+  await page.locator('#burst').dispatchEvent('pointerdown'); // seconds too early
+  await page.waitForTimeout(500); expect(await uses()).toBe(start + 1);
+  await page.evaluate(() => new Promise(resolve => {
+    const look = () => { const s = window.__ASH_QA__.snapshot(), left = s.burst.readyAt - s.time;
+      if (left < .15) { document.getElementById('burst').dispatchEvent(new PointerEvent('pointerdown', {bubbles: true})); resolve(left); } else requestAnimationFrame(look); };
+    look();
+  }));
+  await expect.poll(uses, {timeout: 1000}).toBe(start + 2);
+});
+
+test.describe('a phone that can shake', () => {
+  test.use({viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true});
+  test('the vibration setting appears there and silences the knock', async ({page}) => {
+    await page.evaluate(() => { window.knocks = []; Object.defineProperty(navigator, 'vibrate', {configurable: true, value: pattern => { window.knocks.push(pattern); return true; }}); });
+    const hurt = () => page.evaluate(() => window.__ASH_QA__.scenario('character-ash')).then(() => page.locator('#burst').dispatchEvent('pointerdown'));
+    await page.evaluate(() => { document.body.dataset.input = 'touch'; });
+    await hurt(); await expect.poll(() => page.evaluate(() => window.knocks.length)).toBeGreaterThan(0);
+    await page.locator('#pause').click(); await page.getByRole('tab', {name: '화면·소리'}).click();
+    const box = page.locator('[data-preference="haptics"]'); await expect(box).toBeChecked(); await box.uncheck();
+    await page.evaluate(() => { window.knocks = []; });
+    await hurt(); await page.waitForTimeout(400); expect(await page.evaluate(() => window.knocks.length)).toBe(0);
+  });
+});
+
 test('storage write failure keeps earned companions available in the current session',async({page})=>{
   await page.evaluate(()=>{const original=Storage.prototype.setItem;Storage.prototype.setItem=function(key,value){if(key==='ash-profile-v1')throw new DOMException('Unavailable','QuotaExceededError');return original.call(this,key,value);};});
   await scenario(page,'record-unlock');
@@ -1294,7 +1332,7 @@ test('failed art loading offers a recoverable reload instead of broken play',asy
   await expect.poll(async()=>(await snapshot(page)).phase,{timeout:15_000}).toBe('playing');
 });
 
-for (const heldImage of ['forest-ground-v1','hero-ash-motion-v1','hound-motion-v1','giant-motion-v1','hero-ember-motion-v1','hero-grove-motion-v1','ash-sovereign-motion-v1']) test(`departure waits for ${heldImage} without hiding the outpost`, async ({page}) => {
+for (const heldImage of ['forest-ground-v1','hero-ash-motion-v1','hound-motion-v1','giant-motion-v1']) test(`departure waits for ${heldImage} without hiding the outpost`, async ({page}) => {
   let releaseGround;
   const held = new Promise(resolve => { releaseGround = resolve; });
   await page.route(`**/art/survivor/${heldImage}.webp`, async route => { await held; await route.continue(); });
@@ -1309,6 +1347,75 @@ for (const heldImage of ['forest-ground-v1','hero-ash-motion-v1','hound-motion-v
   await page.evaluate(() => document.fonts.ready);
   // Engines serialize CSS family names with or without surrounding quotes.
   expect(await page.evaluate(() => [...document.fonts].some(font => font.family.replace(/^["']|["']$/g,'') === 'Ash Interface' && font.status === 'loaded'))).toBe(true);
+});
+
+for (const heldImage of ['hero-ember-motion-v1','ash-sovereign-motion-v1']) test(`a run leaves before ${heldImage} arrives and the painting joins it on the way`, async ({page}) => {
+  let release;
+  const held = new Promise(resolve => { release = resolve; });
+  await page.route(`**/art/survivor/${heldImage}.webp`, async route => { await held; await route.continue(); });
+  await page.reload({waitUntil:'domcontentloaded'});
+  try {
+    await page.locator('#start-game').click();
+    await expect.poll(async () => (await snapshot(page)).phase).toBe('playing');
+    expect(await page.evaluate(() => document.body.dataset.art)).toBeUndefined();
+  } finally { release(); }
+  await artReady(page);
+  expect((await snapshot(page)).phase).toBe('playing');
+});
+
+test('a companion chosen before their painting arrives still leaves by one press', async ({page}) => {
+  await page.evaluate(() => localStorage.setItem('ash-profile-v1', JSON.stringify({version:1, bestTime:90, totalKills:230})));
+  let release;
+  const held = new Promise(resolve => { release = resolve; });
+  await page.route('**/art/survivor/hero-ember-motion-v1.webp', async route => { await held; await route.continue(); });
+  await page.reload({waitUntil:'domcontentloaded'});
+  try {
+    await page.locator('[data-character="ember"]').click();
+    await page.locator('#start-game').click();
+    await expect(page.locator('#start-game')).toHaveText(/숲길을 여는 중 \d+%/);
+    expect((await snapshot(page)).phase).toBe('ready');
+  } finally { release(); }
+  await expect.poll(async () => (await snapshot(page)).phase).toBe('playing');
+  expect((await snapshot(page)).characterId).toBe('ember');
+});
+
+test('a departure waiting for a painting is called off by another companion, the settings or another window', async ({page}) => {
+  await page.evaluate(() => localStorage.setItem('ash-profile-v1', JSON.stringify({version:1, bestTime:90, totalKills:230})));
+  const gates = {};
+  const hold = async name => { let open; const gate = new Promise(resolve => { open = resolve; }); gates[name] = open; await page.route(`**/art/survivor/${name}.webp`, async route => { await gate; await route.continue(); }); };
+  const waiting = page.locator('#start-game[data-waiting]'), phase = async () => (await snapshot(page)).phase;
+  await hold('hero-ember-motion-v1'); await hold('hero-grove-motion-v1');
+  await page.reload({waitUntil:'domcontentloaded'});
+  try {
+    // The companion who is here takes over: the button is an ordinary one again.
+    await page.locator('[data-character="ember"]').click(); await page.locator('#start-game').click(); await expect(waiting).toBeVisible();
+    await page.locator('[data-character="ash"]').click(); await expect(waiting).toHaveCount(0);
+    // Looking away while it waits.
+    await page.locator('[data-character="ember"]').click(); await page.locator('#start-game').click(); await expect(waiting).toBeVisible();
+    await page.evaluate(() => window.dispatchEvent(new Event('blur'))); await expect(waiting).toHaveCount(0);
+    // The settings are open when the painting arrives.
+    await page.locator('#start-game').click(); await expect(waiting).toBeVisible();
+    await page.locator('[data-app-settings]').click();
+    gates['hero-ember-motion-v1'](); await page.waitForTimeout(700); expect(await phase()).toBe('ready');
+    await page.keyboard.press('Escape'); await expect(waiting).toHaveCount(0);
+  } finally { Object.values(gates).forEach(open => open()); }
+  await artReady(page); expect(await phase()).toBe('ready');
+  await page.locator('#start-game').click(); await expect.poll(phase).toBe('playing');
+});
+
+test('a painting that never comes neither ends a run nor holds back the others', async ({page}) => {
+  await page.evaluate(() => localStorage.setItem('ash-profile-v1', JSON.stringify({version:1, bestTime:90, totalKills:230})));
+  const asked = []; page.on('request', request => asked.push(request.url()));
+  let lose; const lost = new Promise(resolve => { lose = resolve; });
+  await page.route('**/art/survivor/hero-ember-motion-v1.webp', async route => { await lost; await route.abort(); });
+  await page.reload({waitUntil:'domcontentloaded'});
+  await page.locator('[data-character="ember"]').click(); await page.locator('#start-game').click();
+  await expect(page.locator('#start-game[data-waiting]')).toBeVisible();
+  await page.locator('[data-character="ash"]').click(); await page.locator('#start-game').click();
+  await expect.poll(async () => (await snapshot(page)).phase).toBe('playing');
+  lose();
+  await expect.poll(() => asked.some(url => url.includes('ash-sovereign-motion-v1'))).toBe(true);
+  expect((await snapshot(page)).phase).toBe('playing'); await expect(page.locator('#retry')).toHaveCount(0);
 });
 
 test('short landscape keeps combat return and reroll controls visible without scrolling', async ({page}) => {
@@ -1481,12 +1588,12 @@ for (const [art, family, branch] of [['duelist','sword','일점 검법'],['wildf
 test('evolved attacks keep distinct flame cores and ornaments without simulation changes and freeze while paused', async ({page}) => {
   await page.emulateMedia({reducedMotion:'reduce'});
   const result = await page.evaluate(async () => {
-    const {createRenderer, loadArt} = await import('/src/survivor/render.js');
+    const {createRenderer, createArt} = await import('/src/survivor/render.js');
     const {createGame} = await import('/src/survivor/game.js');
     const canvas = document.createElement('canvas'); canvas.style.cssText='width:800px;height:680px;position:absolute;left:0;top:0';
     document.body.append(canvas);
     // Repeated pixel reads must not switch Chrome's canvas between GPU and CPU rasterization.
-    const ctx=canvas.getContext('2d',{alpha:false,willReadFrequently:true}), renderer=createRenderer(canvas, await loadArt('/'));
+    const ctx=canvas.getContext('2d',{alpha:false,willReadFrequently:true}), renderer=createRenderer(canvas, await createArt('/').rest());
     const results=[];
     for (const [key,family,kind] of [['dawn','sword','slash'],['comet','ember','ember-burst'],['comet','ember','projectile'],['lunar','orbit','lunar-pulse']]) {
       const game=createGame(42); game.phase='paused'; game.time=60; game.ranks[family]=3;
@@ -2129,11 +2236,11 @@ test('a saved alternate inheritance yields to a branch goal when switching compa
 
 test('actual flame release is visible while kiting in both directions and stays compact',async({page})=>{
   const result=await page.evaluate(async()=>{
-    const {createRenderer,loadArt}=await import('/src/survivor/render.js');
+    const {createRenderer,createArt}=await import('/src/survivor/render.js');
     const {createGame,startGame,spawnEnemy,updateGame}=await import('/src/survivor/game.js');
     const canvas=document.createElement('canvas');canvas.style.cssText='width:800px;height:680px';document.body.append(canvas);
     // Fix the readback backend before renderer creation; repeated pixel reads must not switch rasterizers.
-    const ctx=canvas.getContext('2d',{alpha:false,willReadFrequently:true}),renderer=createRenderer(canvas,await loadArt('/'));
+    const ctx=canvas.getContext('2d',{alpha:false,willReadFrequently:true}),renderer=createRenderer(canvas,await createArt('/').rest());
     const reports=[];
     for(const facing of [-1,1]) {
       const g=createGame(42,'ember');startGame(g);g.spawnClock=999;g.emberClock=0;
@@ -2200,7 +2307,7 @@ for (const viewport of [{width:1280,height:720},{width:390,height:844},{width:32
     await page.locator('#resume-game').click();
     await expect.poll(async()=>(await snapshot(page)).time).toBeGreaterThan(before.time);
     await reload(page);
-    expect((await snapshot(page)).preferences).toEqual({motion:'reduced',damageNumbers:false,music:6,effects:10});
+    expect((await snapshot(page)).preferences).toEqual({motion:'reduced',damageNumbers:false,haptics:true,music:6,effects:10});
     expect((await snapshot(page)).profile).toEqual(before.profile);
   });
 }
@@ -2223,9 +2330,9 @@ test('journey growth context reflects current ranks and a ready evolution',async
 
 test('journey damage-number preference keeps impact rendering and the simulation intact',async({page})=>{
   const result=await page.evaluate(async()=>{
-    const {createRenderer,loadArt}=await import('/src/survivor/render.js'),{createGame}=await import('/src/survivor/game.js');
+    const {createRenderer,createArt}=await import('/src/survivor/render.js'),{createGame}=await import('/src/survivor/game.js');
     const canvas=document.createElement('canvas');canvas.style.cssText='width:800px;height:680px';document.body.append(canvas);
-    const preferences={damageNumbers:true,motion:'system'},renderer=createRenderer(canvas,await loadArt('/'),preferences),g=createGame(42);
+    const preferences={damageNumbers:true,motion:'system'},renderer=createRenderer(canvas,await createArt('/').rest(),preferences),g=createGame(42);
     g.phase='paused';g.effects=[{kind:'damage',x:160,y:0,text:42,tone:'#ffe0a0',age:.1,life:.55},{kind:'slash',x:0,y:0,angle:0,range:130,halfAngle:1.2,life:.22,age:.06}];
     const ctx=canvas.getContext('2d'),draw=ctx.fillText.bind(ctx);let numbers=[];
     ctx.fillText=(text,...args)=>{if(String(text)==='42')numbers.push(text);return draw(text,...args);};
@@ -2279,7 +2386,7 @@ test('fractional XP stays precise while its HUD text stays readable',async({page
   await scenario(page,'fractional-xp');
   const before=await snapshot(page);
   expect(before.xp).toBeCloseTo(1.6,10);
-  await expect(page.locator('#xp-text')).toHaveText('1.6 / 15');
+  await expect(page.locator('#xp-bar')).toHaveAttribute('aria-valuetext',/^1\.6 \/ 15 /);
   await page.locator('[data-upgrade]').first().click();
   await page.locator('#pause').click();
   expect((await snapshot(page)).xp).toBe(before.xp);
@@ -2303,7 +2410,8 @@ test.describe('combined combat HUD priorities', () => {
     test(`boss, curse, notice and recovery remain distinct at ${viewport.width}px`, async ({page}) => {
       await page.setViewportSize(viewport); await scenario(page, 'boss-hud-stack');
       await expect(page.locator('#encounter-hud')).toContainText('접촉 피해 +25%');
-      if (viewport.width === 320) await expect(page.locator('#notice')).toBeHidden();
+      // Where the field is short, the running contract outranks a toast.
+      if (viewport.width === 320 || viewport.height < 571) await expect(page.locator('#notice')).toBeHidden();
       else await expect(page.locator('#notice')).toBeVisible();
       await expect(page.locator('#recovery-hint')).toBeVisible();
       await expect(page.locator('#evolution-hint')).toBeHidden();
@@ -2324,7 +2432,7 @@ test.describe('combined combat HUD priorities', () => {
         for (const b of boxes.slice(i+1)) expect(a.x>=b.right || b.x>=a.right || a.y>=b.bottom || b.y>=a.bottom,`${a.selector} vs ${b.selector}`).toBe(true);
       }
       const progress = await snapshot(page);
-      await expect(page.locator('#xp-label')).toHaveText(`다음 성장 · LV ${progress.level + 1}`);
+      await expect(page.locator('#xp-bar')).toHaveAttribute('aria-valuetext',new RegExp(`다음 레벨 ${progress.level + 1}$`));
       if (viewport.width === 320) {
         const messages = await page.locator('.combat-messages').boundingBox();
         expect(messages.y + messages.height, 'warnings leave the central player visible').toBeLessThan(viewport.height * .43);
@@ -2988,7 +3096,7 @@ test.describe('manual signature touch input',()=>{
 for(const viewport of [{width:1280,height:720},{width:390,height:844},{width:740,height:360}]) {
  test(`a real support-weapon kill readies held guardian power at ${viewport.width}`,async({page})=>{
   await page.setViewportSize(viewport);await scenario(page,'guardian-kills');
-  await expect(page.locator('#signature')).toHaveAttribute('title',/적 처치/);
+  await expect(page.locator('#release-signature')).toHaveAttribute('title',/적 처치/);
   await expect.poll(async()=>(await snapshot(page)).kills).toBe(1);
   await expect(page.locator('#release-signature')).toBeEnabled();
   const ready=await snapshot(page);expect(ready.damageDealt.sword).toBeGreaterThan(0);expect(ready.damageDealt.orbit).toBe(0);
@@ -3109,6 +3217,12 @@ test('finishing a run names the next night and going again enters it',async({pag
 const overflow=page=>page.evaluate(()=>({x:document.documentElement.scrollWidth-innerWidth,y:document.documentElement.scrollHeight-innerHeight}));
 // How much of the field is painted in the gold that only an opening wears.
 const goldPaint=page=>page.evaluate(()=>{const c=document.querySelector('canvas'),d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let n=0;for(let i=0;i<d.length;i+=4)if(Math.abs(d[i]-255)<10&&Math.abs(d[i+1]-211)<12&&Math.abs(d[i+2]-119)<16)n++;return n;});
+// How many opening rings one whole frame draws, whatever else on the field is gold.
+const goldRings=page=>page.evaluate(()=>new Promise(resolve=>{
+  const ink=CanvasRenderingContext2D.prototype,stroke=ink.stroke;let rings=0;
+  requestAnimationFrame(()=>{ink.stroke=function(...args){if(this.strokeStyle==='#ffd377')rings++;return stroke.apply(this,args);};
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{ink.stroke=stroke;resolve(rings);}));});
+}));
 for(const viewport of [{width:1280,height:720},{width:390,height:844},{width:740,height:360}]){
   test(`a baited slam fells the crowd, says so once and leaves its giant open at ${viewport.width}`,async({page})=>{
     await page.setViewportSize(viewport);if(viewport.width===740)await page.emulateMedia({reducedMotion:'reduce'});
@@ -3121,9 +3235,9 @@ for(const viewport of [{width:1280,height:720},{width:390,height:844},{width:740
   });
   test(`openings wear a gold ring that closes when the moment is over at ${viewport.width}`,async({page})=>{
     await page.setViewportSize(viewport);if(viewport.width===740)await page.emulateMedia({reducedMotion:'reduce'});
-    await scenario(page,'openings');await expect.poll(()=>goldPaint(page)).toBeGreaterThan(120);
+    await scenario(page,'openings');expect(await goldRings(page)).toBeGreaterThan(0);await expect.poll(()=>goldPaint(page)).toBeGreaterThan(120);
     await page.screenshot({path:`output/playwright/survivor/openings-${viewport.width}.png`});
-    await expect.poll(()=>goldPaint(page),{timeout:6000}).toBeLessThan(40);
+    await expect.poll(()=>goldRings(page),{timeout:6000}).toBe(0);
   });
   test(`the sovereign of the giants' night warns before it brings the ground down at ${viewport.width}`,async({page})=>{
     await page.setViewportSize(viewport);await scenario(page,'quake');
