@@ -47,18 +47,6 @@ test('walk animation follows real travel for analog input and companion speed wi
     pauseGame(g);const before=JSON.stringify(g);frames(g,30,{x:1,y:1});assert.equal(JSON.stringify(g),before);
   }
 });
-test('companion gait is bounded, presentation-only and yields to attacks, damage and reduced motion',async()=>{
-  const {heroGait}=await import('../src/survivor/motion.js');
-  const g=playing();g.player.moving=true;g.player.walk=1/7;
-  const before=JSON.stringify(g),pose=heroGait(g);assert.ok(pose.y<0 && pose.y>=-5);
-  assert.equal(JSON.stringify(g),before);assert.deepEqual(heroGait(g),pose);
-  g.characterId='grove';assert.ok(Math.abs(heroGait(g).y)<Math.abs(pose.y));
-  g.characterId='ember';assert.ok(Math.abs(heroGait(g).y)>Math.abs(pose.y));
-  assert.deepEqual(heroGait(g,true),{});
-  for(const state of [{hurt:.2},{cast:.3}]){Object.assign(g.player,{moving:true,hurt:0,cast:0},state);assert.deepEqual(heroGait(g),{});}
-  Object.assign(g.player,{moving:true,hurt:0,cast:0});g.swing={age:.1,angle:0};assert.deepEqual(heroGait(g),{});
-  g.swing=null;g.outcome='defeat';assert.deepEqual(heroGait(g),{});
-});
 test('enemy anticipation builds gradually, settles after attacks and never mutates a threat',async()=>{
   const {enemyMotion}=await import('../src/survivor/motion.js');
   const {HOUND,GIANT}=await import('../src/survivor/enemies.js');

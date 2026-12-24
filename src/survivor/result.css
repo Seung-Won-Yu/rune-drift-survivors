@@ -55,7 +55,7 @@
 .result-ledger .earned-tokens li { background: none; border: 0; }
 .result-ledger .earned-tokens li > strong { margin-top: 4px; font-size: 12px; }
 .result-ledger .result-next-step .secondary { padding-inline: 16px; }
-.result-ledger :is(.run-discoveries,.mastery-reward,.challenge-reward,.unlock-reward,.next-experiment) { margin-block: 0; }
+.result-ledger .next-experiment { margin-block: 0; }
 @media (max-width: 680px) {
   .result-summary .result-heading { grid-template-columns: minmax(0,1fr) 52px; gap: 10px; }
   .result-ledger .earned-tokens li { padding-block: 6px; }

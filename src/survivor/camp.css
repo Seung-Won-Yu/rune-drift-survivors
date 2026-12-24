@@ -6,7 +6,6 @@
 .companion-copy { display: grid; }
 .companion-copy small { font-size: 10px; color: var(--tone); }
 .companion-detail > strong { gap: 10px; align-items: center; flex-wrap: wrap; }
-.camp-records summary > span { float: right; }
 .record-line { font-size: 11px; }
 .storage-note { font-size: 11px; line-height: 1.7; color: #e3b898; margin: 12px 0 0; }
 @media (max-width: 680px) {
@@ -15,36 +14,34 @@
 }
 @media (max-width: 360px) {
   .companion-copy small { font-size: 9px; }
-  .camp-records summary > span { float: none; display: block; margin-top: 7px; }
 }
 .companion-art { flex-shrink: 0; background-repeat: no-repeat; background-position: 0 0; aspect-ratio: var(--portrait-ratio); }
 .mastery-board { border-top: 1px solid #3a4e3c; margin: 18px 0; padding-top: 14px; }
 .mastery-board summary { cursor: pointer; }
-.mastery-board summary span { margin-left: 8px; }
+:is(.mastery-board, .journey-board, .camp-records) summary span { margin-left: 8px; }
 .mastery-seals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .mastery-seals article { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid #3a4e3c; color: #a9b8a0; font-size: 12px; }
 .mastery-seals .complete { color: #efd69f; }
 .vow-options button { text-align: left; display: flex; flex-direction: column; }
 .vow-victory { padding: 14px; border: 1px solid #d7b77a; border-radius: 8px; color: #efd69f; }
 @media (max-width: 680px) {
-  .mastery-board summary span { display: block; margin: 6px 0 0 16px; }
+  :is(.mastery-board, .journey-board, .camp-records) summary span { display: block; margin: 4px 0 0 16px; }
   .mastery-seals article { padding: 10px 8px; font-size: 11px; }
 }
 /* Optional journey rewards stay below the primary play action. */
 .journey-board { margin-top: 18px; border-top: 1px solid #79947c40; padding-top: 14px; }
 .journey-board summary { cursor: pointer; padding: 8px 0; }
-.journey-board summary span { margin-left: 8px; }
 .journey-preview { margin: 8px 0; }
-.challenge-list { display: grid; gap: 10px; margin: 14px 0; }
-.challenge-row { padding: 12px 14px; border: 1px solid #76917c40; }
+/* The list already shows what comes next while it is open. */
+.journey-board[open] + .journey-preview { display: none; }
+.challenge-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(400px, 100%), 1fr)); gap: 10px; margin: 14px 0; }
+.challenge-row { display: flex; flex-direction: column; padding: 12px 14px; }
 .challenge-row strong { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; }
 .challenge-row strong span, .challenge-row small { font-size: 12px; }
+.challenge-row small { margin-bottom: 10px; }
 .challenge-row p { margin: 6px 0; }
-.challenge-row progress { display: block; width: 100%; height: 5px; margin-top: 10px; accent-color: #c9cf8e; }
+.challenge-row progress { width: 100%; margin-top: auto; }
 .keepsake-card:disabled { cursor: not-allowed; }
-@media (max-width: 380px) {
-  .journey-board summary span { display: block; margin: 6px 0 0; }
-}
 .departure-kit .keepsake-card { align-content: start; }
 .departure-kit .keepsake-card:disabled { color: #b4bfab; }
 .departure-summary { color: #c4cdbb; }
@@ -176,10 +173,10 @@
 .camp-departure .departure-summary > span, .camp-departure .departure-summary > span:last-child { color: var(--paper-note); }
 .camp-departure .controls-note { margin: 6px 0 0; margin-top: 9px; font-size: 11px; }
 .is-camp > .storage-note { flex-shrink: 0; margin: 8px 0 0; font-size: 11px; grid-column: 1 / -1; border: 1px solid #ad7952; }
-.camp-journal :is(.mastery-seals article,.challenge-row,.run-history li) { border-color: #9f967046; background: #fff9e826; border-radius: 1px; }
-.camp-journal :is(.mastery-board,.journey-board,.camp-records) { border-color: #a79a7355; }
-.camp-journal .discoveries span { border-color: #a69e7b; }
-.camp-journal .discoveries .found { color: var(--paper-note); background: #cbd2a146; }
+.camp-journal :is(.mastery-seals article,.challenge-row) { border: 1px solid #a9c4d526; border-radius: 12px; background: #1b2d3c99; }
+.camp-journal :is(.mastery-board,.journey-board,.camp-records) { border-color: #a9c4d526; }
+.camp-journal .discoveries span { border-color: #a9c4d540; border-radius: 8px; padding: 6px 10px; }
+.camp-journal .discoveries .found { color: var(--ui-ink); border-color: var(--ui-amber); }
 @media (max-width: 1000px) and (min-width: 681px) {
   .camp-navigation, .camp-controls, .camp-journal, .camp-departure { padding-inline: 18px; }
 }
@@ -691,4 +688,9 @@
 @media (max-width: 680px) {
   .is-camp .camp-journal { padding: 18px; }
   .is-camp .camp-journal h2 { font-size: 22px; }
+}
+@media (max-height: 570px) and (orientation: landscape) {
+  .is-camp .camp-journal { padding: 16px; }
+  .is-camp .camp-journal h2 { font-size: 18px; }
+  .camp-journal :is(.mastery-board, .journey-board, .camp-records) summary span { display: block; margin: 4px 0 0 16px; }
 }

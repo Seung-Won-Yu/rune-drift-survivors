@@ -48,7 +48,6 @@ export const weaponName = (game, key) => {
   const evolved = Object.keys(EVOLUTIONS).find(e => EVOLUTIONS[e].weapon === key && game.ranks[e]);
   return UPGRADE_META[evolved ?? key].name;
 };
-export const swordName = game => weaponName(game, 'sword');
 export function nextEvolution(game) {
   return Object.keys(EVOLUTIONS).filter(k => !game.ranks[k]).sort((a, b) => {
     const score = k => Math.min(3, game.ranks[EVOLUTIONS[k].weapon]) + Math.min(1, game.ranks[EVOLUTIONS[k].support]);

@@ -60,8 +60,7 @@ export function createSettings({ storage, soundButton, onReduced }) {
     dialog = document.createElement('dialog');
     dialog.className = 'app-settings';
     dialog.setAttribute('aria-labelledby', 'app-settings-title');
-    dialog.innerHTML = `<header><div><h2 id="app-settings-title">게임 설정</h2></div><button class="app-settings-close" aria-label="설정 닫기" autofocus>×</button></header>${preferenceControls(preferences, sound)}<p class="app-settings-hint">설정을 바꿔도 기록은 그대로예요.</p>`;
-    dialog.querySelector('[data-preference-status]').textContent = '소리와 화면 표현을 편하게 맞춰보세요.';
+    dialog.innerHTML = `<header><div><h2 id="app-settings-title">게임 설정</h2></div><button class="app-settings-close" aria-label="설정 닫기" autofocus>×</button></header>${preferenceControls(preferences, sound)}`;
     document.body.append(dialog);
     bind(dialog);
     dialog.querySelector('.app-settings-close').onclick = () => dialog.close();

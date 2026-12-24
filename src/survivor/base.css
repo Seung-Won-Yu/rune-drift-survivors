@@ -56,7 +56,7 @@ button:focus-visible { outline: 3px solid #ffe5b3; outline-offset: 4px; }
 }
 .camp-records, .battle-record { margin-top: 18px; border-top: 1px solid var(--line); font-size: 12px; }
 .camp-records summary, .battle-record summary { cursor: pointer; padding: 16px 0; min-height: 44px; box-sizing: border-box; }
-.next-goal { border-left: 2px solid #bba17277; padding: 7px 10px; background: #081c1460; margin: 12px 0 0; }
+.next-goal { border-radius: 10px; padding: 10px 14px; background: #1b2d3c99; margin: 4px 0 12px; }
 .discoveries { display: flex; flex-wrap: wrap; gap: 6px; }
 .discoveries span { font-size: 10px; border: 1px dashed #9baa9140; padding: 6px; border-radius: 4px; }
 .discoveries .found { border-style: solid; }
@@ -73,7 +73,7 @@ button:focus-visible { outline: 3px solid #ffe5b3; outline-offset: 4px; }
   .hero-art { margin-left: 0; }
 }
 .reward-preview-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); text-align: left; }
-.experiment-plan, .next-experiment, .run-discoveries { text-align: left; border-radius: 10px; }
+.experiment-plan, .next-experiment { text-align: left; border-radius: 10px; }
 .experiment-plan > small, .next-experiment > small { display: block; line-height: 1.6; margin-bottom: 6px; }
 @media (max-width: 680px) {
   .reward-preview-list { grid-template-columns: 1fr; }

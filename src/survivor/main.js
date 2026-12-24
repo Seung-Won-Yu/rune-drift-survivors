@@ -24,7 +24,7 @@ import { createGame, startGame, updateGame, chooseUpgrade, rerollUpgrades, pause
 import { loadArt, prepareArt, createRenderer } from './render.js';
 import { isUnlocked } from './characters.js';
 import { loadProfile, saveProfile, recordRun } from './profile.js';
-import { campScreen } from './camp.js';
+import { campScreen, CAMP_TITLES } from './camp.js';
 import { codexScreen, CODEX_GROUPS, codexEntries } from './codex.js';
 import { selectAudioEvents } from './audio.js';
 import { moodOf } from './music.js';
@@ -74,16 +74,17 @@ let panelRoute = '';
 let branchDialog = null, previewArt = null;
 const resultLayout = matchMedia('(min-width:681px) and (min-height:571px)');
 resultLayout.addEventListener('change', placeResultPlan);
-const campDetailSelectors = ['.companion-guide', '.mastery-board', '.journey-board', '.camp-records'];
+const campDetails = () => campSection === 'journal' ? ['.mastery-board', '.journey-board', '.camp-records'] : ['.companion-guide'];
 function rememberCamp() {
   if (game.phase !== 'ready' || campView !== 'prepare') return;
   const key = campSection === 'journal' ? 'journal' : preparation;
   campMemory.scroll[key] = $('panel').querySelector(campSection === 'journal' ? '.camp-journal' : '.preparation-editor')?.scrollTop ?? 0;
-  campMemory.details[key] = campDetailSelectors.filter(selector => $('panel').querySelector(selector)?.open);
+  campMemory.details[key] = campDetails().filter(selector => $('panel').querySelector(selector)?.open);
 }
 function restoreCamp() {
   const key = campSection === 'journal' ? 'journal' : preparation;
-  for (const selector of campMemory.details[key] ?? []) { const detail = $('panel').querySelector(selector); if (detail) detail.open = true; }
+  const opened = campMemory.details[key];
+  if (opened) for (const selector of campDetails()) { const detail = $('panel').querySelector(selector); if (detail) detail.open = opened.includes(selector); }
   const scroller = $('panel').querySelector(campSection === 'journal' ? '.camp-journal' : '.preparation-editor');
   if (scroller) scroller.scrollTop = campMemory.scroll[key] ?? 0;
 }
@@ -321,6 +322,7 @@ function changeCampSection(section) {
     $('panel').querySelector('.camp-controls').hidden = section !== 'prepare';
     $('panel').querySelector('.camp-journal').hidden = section !== 'journal';
     for (const tab of $('panel').querySelectorAll('.camp-tabs [data-camp-section]')) tab.setAttribute('aria-pressed',String(tab.dataset.campSection === section));
+    $('panel-title').textContent = CAMP_TITLES[section];
     panelRoute = `prepare:${section}`;
     restoreCamp();
   } else { lastPhase = null; syncPhase(); }

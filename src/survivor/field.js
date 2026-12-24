@@ -1,5 +1,6 @@
 export const RECOVERY = {
-  times: [75, 150, 225],
+  // The first one comes just as the first crowd starts to hurt.
+  times: [45, 105, 165, 225],
   amount: 25,
   lifetime: 80,
   reach: 25,

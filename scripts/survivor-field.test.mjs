@@ -4,19 +4,20 @@ import {createGame,startGame,updateGame,pauseGame,resumeGame,spawnEnemy,LIMITS} 
 import {RECOVERY,healPlayer,nearestRecovery,recoveryTimeLeft} from '../src/survivor/field.js';
 
 function emptyRun(){const game=createGame(42);startGame(game);game.spawnClock=999;game.nextElite=999;return game;}
-test('recovery appears only three times, keeps full-health fruit, and heals actual missing HP once',()=>{
-  const game=emptyRun();game.time=74.99;updateGame(game,1/60);
+test('recovery appears four times, the first just as the crowd starts to hurt, keeps full-health fruit, and heals actual missing HP once',()=>{
+  assert.deepEqual(RECOVERY.times,[45,105,165,225]);
+  const game=emptyRun();game.time=44.99;updateGame(game,1/60);
   assert.equal(game.supplies.length,1);const fruit=nearestRecovery(game);
   assert.ok(Math.abs(fruit.distance-115)<.01);
   game.player.x=fruit.x;game.player.y=fruit.y;updateGame(game,1/60);assert.equal(game.supplies.length,1);
   game.player.hp=90;updateGame(game,1/60);
   assert.equal(game.player.hp,100);assert.equal(game.healing.field,10);assert.equal(game.supplies.length,0);
   updateGame(game,1/60);assert.equal(game.healing.field,10);
-  game.time=224.99;updateGame(game,1/60);assert.equal(game.nextRecovery,3);assert.equal(game.supplies.length,2);
-  game.time=299;updateGame(game,1/60);assert.equal(game.nextRecovery,3);assert.ok(game.supplies.length<=RECOVERY.limit);
+  game.time=224.99;updateGame(game,1/60);assert.equal(game.nextRecovery,4);assert.equal(game.supplies.length,3);
+  game.time=299;updateGame(game,1/60);assert.equal(game.nextRecovery,4);assert.ok(game.supplies.length<=RECOVERY.limit);
 });
 test('fruit and recovery feedback freeze during pause and expire using simulation time',()=>{
-  const game=emptyRun();game.time=75;game.player.hp=40;updateGame(game,1/60);
+  const game=emptyRun();game.time=45;game.player.hp=40;updateGame(game,1/60);
   const fruit=game.supplies[0],age=fruit.age;pauseGame(game);updateGame(game,1);assert.equal(fruit.age,age);
   resumeGame(game);fruit.age=RECOVERY.lifetime-.001;updateGame(game,1/60);assert.equal(game.supplies.length,0);
   assert.equal(game.player.hp,40);

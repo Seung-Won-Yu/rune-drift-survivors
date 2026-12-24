@@ -156,10 +156,9 @@ export function createRenderer(canvas, art, preferences = {motion: 'system', dam
     }
   }
   function shadow(x, y, rx, ry) {
-    ctx.fillStyle = '#06171070';
-    ctx.beginPath();
-    ctx.ellipse(x, y, rx, ry, 0, 0, 7);
-    ctx.fill();
+    shelf.mark(ctx, `shadow ${rx} ${ry}`, x, y, rx * 2, ry * 2, ink => {
+      ink.fillStyle = '#06171070'; ink.beginPath(); ink.ellipse(0, 0, rx, ry, 0, 0, 7); ink.fill();
+    });
   }
   // Labels keep a readable size when a phone shows the world smaller.
   const lettering = (size, least = 12) => `700 ${Math.max(size, least / scale)}px ${FONT}`;
@@ -345,7 +344,9 @@ export function createRenderer(canvas, art, preferences = {motion: 'system', dam
       const distanceSq = distance(a);
       ctx.globalAlpha = arrival(a);
       shadow(a.x, a.y + 2, a.radius * 1.15, a.radius * .43);
-      if (a.slowUntil > game.time) { ctx.strokeStyle='#afdfff';ctx.lineWidth=2;ctx.setLineDash([3,5]);ctx.beginPath();ctx.ellipse(a.x,a.y+2,a.radius+6,8,0,0,7);ctx.stroke();ctx.setLineDash([]); }
+      if (a.slowUntil > game.time) shelf.mark(ctx, `frost ${a.radius}`, a.x, a.y + 2, a.radius * 2 + 14, 18, ink => {
+        ink.strokeStyle = '#afdfff'; ink.lineWidth = 2; ink.setLineDash([3, 5]); ink.beginPath(); ink.ellipse(0, 0, a.radius + 6, 8, 0, 0, 7); ink.stroke();
+      });
       if (a.boss) {
         const pattern = a.pattern;
         ctx.strokeStyle = a.enraged ? '#ed8979' : '#e9bd78aa';
@@ -361,13 +362,11 @@ export function createRenderer(canvas, art, preferences = {motion: 'system', dam
       }
       const near = distanceSq < (a.radius + 53) ** 2;
       if (a.elite || near) {
-        ctx.strokeStyle = a.elite ? '#f3b66eaa' : '#ec987888';
-        ctx.lineWidth = a.elite ? 2 : 1.5;
-        ctx.setLineDash(a.elite ? [] : [4, 5]);
-        ctx.beginPath();
-        ctx.ellipse(a.x, a.y + 1, a.radius + 5, (a.radius + 5) * .6, 0, 0, 7);
-        ctx.stroke();
-        ctx.setLineDash([]);
+        const reach = a.radius + 5;
+        shelf.mark(ctx, `ring ${a.elite} ${reach}`, a.x, a.y + 1, reach * 2 + 2, reach * 1.2 + 2, ink => {
+          ink.strokeStyle = a.elite ? '#f3b66eaa' : '#ec987888'; ink.lineWidth = a.elite ? 2 : 1.5; ink.setLineDash(a.elite ? [] : [4, 5]);
+          ink.beginPath(); ink.ellipse(0, 0, reach, reach * .6, 0, 0, 7); ink.stroke();
+        });
       }
       const pose = { ...enemyMotion(a, game.time, reduced.matches), ...impactPose(a, game.time, reduced.matches) }, flash = a.hit > 0;
       if (a.type === 1 || a.type === 2) actor(ctx, a.type === 1 ? 'hound' : 'giant', creatureFrame(a, game.time, reduced.matches), a.x, a.y,

@@ -14,7 +14,7 @@ import { createProfile } from '../src/survivor/profile.js';
 import { codexEntries } from '../src/survivor/codex.js';
 import { collectionArt } from '../src/survivor/collection-art.js';
 import { attackPose, companionActionPose } from '../src/survivor/impact.js';
-import { heroGait, enemyMotion } from '../src/survivor/motion.js';
+import { enemyMotion } from '../src/survivor/motion.js';
 import { CHAMPION_HUNT, CHAMPION_SPORE } from '../src/survivor/champions.js';
 import { evolutionFeedback, evolutionFrame } from '../src/survivor/evolution-feedback.js';
 import { weaponPresentation, weaponLoadout, weaponBeltKey } from '../src/survivor/weapon-presentation.js';
@@ -426,17 +426,6 @@ test('all companions have different casting weight and obey hurt and reduced mot
     return JSON.stringify(pose);
   });
   assert.equal(new Set(poses).size, 3);
-});
-
-test('idle breathing uses simulation time, freezes while paused and never displaces the collision body', () => {
-  for (const character of ['ash', 'ember', 'grove']) {
-    const game = createGame(42, character); game.time = .5; game.phase = 'paused';
-    const before = JSON.stringify(game), pose = heroGait(game);
-    assert.deepEqual(heroGait(game), pose); assert.equal(JSON.stringify(game), before);
-    assert.ok(Object.values(pose).every(Number.isFinite)); assert.deepEqual(heroGait(game, true), {});
-    game.player.cast = .1; assert.deepEqual(heroGait(game), {});
-    game.player.cast = 0; game.outcome = 'defeat'; assert.deepEqual(heroGait(game), {});
-  }
 });
 
 test('evolution celebration is bounded, pause-safe and static in reduced motion', () => {

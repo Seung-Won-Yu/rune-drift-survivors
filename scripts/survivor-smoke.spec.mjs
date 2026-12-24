@@ -104,6 +104,22 @@ test('a crowd stamps one crisp copy of each painting instead of shrinking it eve
  expect(result).toEqual({same:true,kept:true,painted:true,standing:1,leaning:2,again:2,resized:3});
 });
 
+test('a mark every enemy wears is painted once and lands on whole pixels',async({page})=>{
+ await page.goto('/survivor/?qa');
+ const result=await page.evaluate(async()=>{
+  const {createShelf}=await import('/src/survivor/shelf.js');
+  const screen=document.createElement('canvas');screen.width=screen.height=120;const ctx=screen.getContext('2d',{willReadFrequently:true});
+  let painted=0;const shelf=createShelf();shelf.fit(1);
+  const at=(x,y,name='shadow')=>{ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,120,120);ctx.setTransform(1,0,0,1,x,y);
+   shelf.mark(ctx,name,0,0,20,10,ink=>{painted++;ink.fillStyle='#000';ink.beginPath();ink.ellipse(0,0,10,5,0,0,7);ink.fill();});
+   const after=ctx.getTransform(),box=ctx.getImageData(Math.round(x)-12,Math.round(y)-7,24,14).data;
+   return {middle:box[(7*24+12)*4+3],kept:Math.hypot(after.e-x,after.f-y)<1e-3};};
+  const whole=at(60,60),many=Array.from({length:20},(_,i)=>at(40+i*.37,50)),once=painted;at(60,60,'ring');const named=painted;shelf.fit(2);at(60,60);
+  return {kept:[whole,...many].every(m=>m.kept&&m.middle===255),once,named,resized:painted};
+ });
+ expect(result).toEqual({kept:true,once:1,named:2,resized:3});
+});
+
 test('maximum rendered load keeps its budgets while landing combinations turn real rune heads',async({page},testInfo)=>{
  await scenario(page,'stress-expansion');
  const measurement=page.evaluate(()=>new Promise(resolve=>{
@@ -404,7 +420,7 @@ test('app navigation preserves mission focus and distinct editor disclosure stat
   await page.locator('.companion-guide summary').click();
   await page.locator('[data-preparation-tab="keepsake"]').click();
   await page.locator('.camp-tabs [data-camp-section="journal"]').click();
-  await page.locator('.mastery-board summary').click();
+  await page.locator('.journey-board summary').click();
   await page.locator('[data-open-codex]').click();
   await page.locator('.camp-tabs [data-camp-section="prepare"]').click();
   await expect(page.locator('#prepare-keepsake')).toBeVisible();
@@ -415,6 +431,7 @@ test('app navigation preserves mission focus and distinct editor disclosure stat
   await expect(page.locator('.camp-mission')).toBeFocused();
   await page.locator('.camp-tabs [data-camp-section="journal"]').click();
   await expect(page.locator('.mastery-board')).toHaveAttribute('open','');
+  await expect(page.locator('.journey-board')).not.toHaveAttribute('open','');
 });
 test('app fullscreen reflects browser state and handles a rejected request', async ({page}) => {
   const button=page.locator('[data-app-fullscreen]');
@@ -864,7 +881,7 @@ test('keepsake selection preserves the experiment without granting its specializ
   await scenario(page, 'record-journey');
   await page.getByRole('button', {name:'다음 판에 써 보기'}).click();
   await page.locator('.camp-tabs [data-camp-section="journal"]').click();
-  await page.locator('.journey-board summary').click();
+  await expect(page.locator('.journey-board')).toHaveAttribute('open','');
   await page.locator('.camp-tabs [data-camp-section="prepare"]').click();
   await page.locator('[data-preparation-tab="keepsake"]').click(); await page.locator('[data-keepsake="seed"]').click();
   await expect(page.locator('.experiment-plan')).toContainText('일점 검법');
@@ -1367,7 +1384,6 @@ test('audio starts from a gesture, plays caster cues, and suspends on mute and p
 test('a short desktop keeps departure visible while the journal scrolls inside its own workspace',async({page})=>{
   await page.setViewportSize({width:1280,height:600});
   await page.locator('.camp-tabs [data-camp-section="journal"]').click();
-  await page.locator('.mastery-board summary').click(); await page.locator('.journey-board summary').click();
   await page.locator('.camp-records summary').scrollIntoViewIfNeeded();
   await expect(page.locator('.camp-records summary')).toBeVisible();
   expect(await page.locator('.camp-journal').evaluate(el=>el.scrollTop)).toBeGreaterThan(0);
@@ -1375,7 +1391,7 @@ test('a short desktop keeps departure visible while the journal scrolls inside i
   expect(await page.locator('#overlay').evaluate(el=>el.scrollTop)).toBe(0);
   await expect(page.locator('#start-game')).toBeInViewport();
   const panel=await page.locator('#panel').boundingBox();expect(panel.y+panel.height).toBeLessThanOrEqual(600);
-  await expect(page.getByRole('heading',{name:'잿빛의 숲',exact:true})).toBeInViewport();
+  await expect(page.getByRole('heading',{name:'숙련과 기록',exact:true})).toBeInViewport();
 });
 
 test('dense combat retains hero and telegraph silhouettes with reduced motion and grayscale',async({page})=>{
@@ -1505,7 +1521,11 @@ test('altar completes through real time, rewards once, and relic choice resumes 
   await page.keyboard.press('Escape');await expect(page.locator('.build-summary')).toContainText('숲의 유물 1/2');
 });
 test('chest consent can be declined and accepted curse completes in ordinary time',async({page})=>{
-  await scenario(page,'event-chest');await page.getByRole('button',{name:'저주 상자 살펴보기'}).click();
+  await scenario(page,'event-chest');
+  for(const [width,height] of [[1440,900],[390,844],[740,360]]){await page.setViewportSize({width,height});
+   expect(await page.locator('#open-chest').evaluate(button=>button.scrollWidth-button.clientWidth),`${width}px chest button holds its words`).toBeLessThanOrEqual(0);}
+  await page.setViewportSize({width:1280,height:720});
+  await page.getByRole('button',{name:'저주 상자 살펴보기'}).click();
   await expect(page.getByRole('heading',{name:'저주를 받아들일까요?'})).toBeVisible();
   await expect(page.locator('[data-preview-relic]')).toHaveCount(3);
   const time=(await snapshot(page)).time;await page.waitForTimeout(150);expect((await snapshot(page)).time).toBe(time);
@@ -1549,7 +1569,7 @@ for (const viewport of [{width:1280,height:720},{width:320,height:568},{width:74
  test(`journey reward selection persists and starts a fresh run at ${viewport.width}`,async({page})=>{
   await page.setViewportSize(viewport);
   await page.locator('.camp-tabs [data-camp-section="journal"]').click();
-  await page.locator('.journey-board summary').click();
+  await expect(page.locator('.journey-board')).toHaveAttribute('open','');
   await page.locator('.camp-tabs [data-camp-section="prepare"]').click();
   await expect(page.locator('[data-keepsake="seed"]')).toBeDisabled();
   await scenario(page,'record-journey');
@@ -1557,7 +1577,7 @@ for (const viewport of [{width:1280,height:720},{width:320,height:568},{width:74
   await expect(page.locator('.result-takeaway')).toContainText('갈림길의 리본');
   await page.getByRole('button',{name:'출발 준비',exact:true}).click();
   await page.locator('.camp-tabs [data-camp-section="journal"]').click();
-  await page.locator('.journey-board summary').click();
+  await expect(page.locator('.journey-board')).toHaveAttribute('open','');
   await page.locator('.camp-tabs [data-camp-section="prepare"]').click();
   await expect(page.locator('[data-challenge="altar"]')).toContainText('완료');
   await page.locator('[data-preparation-tab="keepsake"]').click(); await page.locator('[data-keepsake="seed"]').click();
@@ -1581,7 +1601,7 @@ for (const viewport of [{width:1280,height:720},{width:320,height:568},{width:74
 
 test('legacy earned rewards and storage failure keep optional loadout usable',async({page})=>{
  await page.evaluate(()=>localStorage.setItem('ash-profile-v1',JSON.stringify({version:1,wins:1,buildDiscoveries:['duelist','wildfire']})));
- await reload(page);await page.locator('.camp-tabs [data-camp-section="journal"]').click();await page.locator('.journey-board summary').click();await page.locator('.camp-tabs [data-camp-section="prepare"]').click();
+ await reload(page);await page.locator('.camp-tabs [data-camp-section="journal"]').click();await page.locator('.camp-tabs [data-camp-section="prepare"]').click();
  await expect(page.locator('[data-keepsake="crown"]')).toBeEnabled();
  await expect(page.locator('[data-keepsake="seed"]')).toBeDisabled();
  await page.evaluate(()=>{Storage.prototype.setItem=()=>{throw new DOMException('Quota','QuotaExceededError');};});
@@ -1873,7 +1893,6 @@ for (const viewport of [{width:1280,height:720},{width:1280,height:600},{width:3
     expect(after).toEqual(before);
     await page.locator('.camp-tabs [data-camp-section="journal"]').focus(); await page.keyboard.press('Enter');
     await expect(page.locator('.camp-journal')).toBeVisible(); await expect(page.locator('.camp-controls')).toBeHidden();
-    await page.locator('.mastery-board summary').click(); await page.locator('.journey-board summary').click();
     await page.locator('.camp-records summary').scrollIntoViewIfNeeded();
     await expect(page.locator('#start-game')).toBeInViewport();
     await page.locator('[data-open-codex]').click(); await page.keyboard.press('Escape');
@@ -2341,14 +2360,14 @@ for (const viewport of [{width:1280,height:720},{width:320,height:568},{width:74
   await page.setViewportSize(viewport); await scenario(page,'record-experiment');
   await page.locator('#camp-game').click();
   await page.locator('.camp-tabs [data-camp-section="journal"]').click();
-  await page.locator('.mastery-board summary').click(); await page.locator('.journey-board summary').click();
-  await page.locator('.camp-records summary').click();
+  await page.locator('.mastery-board summary').click(); await page.locator('.camp-records summary').click();
   await page.locator('.run-history').scrollIntoViewIfNeeded();
   const before=await snapshot(page), scroll=await page.locator('.camp-journal').evaluate(el=>el.scrollTop);
   expect(scroll).toBeGreaterThan(0);
   await page.locator('.camp-tabs [data-camp-section="prepare"]').click();
   await page.locator('.camp-tabs [data-camp-section="journal"]').click();
-  for(const selector of ['.mastery-board','.journey-board','.camp-records']) await expect(page.locator(selector)).toHaveAttribute('open','');
+  for(const selector of ['.journey-board','.camp-records']) await expect(page.locator(selector)).toHaveAttribute('open','');
+  await expect(page.locator('.mastery-board')).not.toHaveAttribute('open','');
   expect(Math.abs(await page.locator('.camp-journal').evaluate(el=>el.scrollTop)-scroll)).toBeLessThan(2);
   await page.locator('[data-open-codex]').click(); await page.keyboard.press('Escape');
   expect(Math.abs(await page.locator('.camp-journal').evaluate(el=>el.scrollTop)-scroll)).toBeLessThan(2);

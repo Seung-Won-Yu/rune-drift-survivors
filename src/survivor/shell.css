@@ -147,9 +147,9 @@
   .app-navigation.camp-navigation { padding: 2px; }
   .app-navigation.camp-tabs button,
   .app-navigation.camp-tabs .codex-door {
-    flex: 1;
+    flex: 1 1 auto;
     gap: 5px;
-    padding: 6px 4px;
+    padding: 6px 8px;
     font-size: 12px;
     white-space: nowrap;
   }
@@ -201,7 +201,7 @@
 }
 .app-settings .preference-options label small { color: var(--ui-muted); font: 500 12px/1.5 var(--ui-font); }
 .app-settings .preference-options select, .panel .preference-options select { border-radius: 10px; font: 600 13px/1.4 var(--ui-font); }
-.app-settings :is(.preference-note, .app-settings-hint) { margin: 12px 0 0; color: var(--ui-muted); font: 500 12px/1.6 var(--ui-font); }
+.app-settings .preference-note { margin: 12px 0 0; color: var(--ui-muted); font: 500 12px/1.6 var(--ui-font); }
 .panel .preference-options label { color: var(--ui-ink); border: 0; border-radius: 12px; background: #1b2d3c; font: 700 14px/1.5 var(--ui-font); }
 .panel .preference-options label small { font: 500 12px/1.5 var(--ui-font); }
 .preference-options .volume-preference { display: grid; grid-template-columns: 4.5em minmax(0, 1fr) 2.2em; align-items: center; gap: 12px; }
@@ -218,3 +218,8 @@
 .volume-preference input::-moz-range-thumb { width: 20px; height: 20px; border: 0; border-radius: 50%; background: #fff3d8; box-shadow: 0 1px 6px #0009; }
 /* A controller has no pointer, so focus always shows where it is. */
 body[data-input='pad'] :is(#panel, dialog) :is(button, summary, a, input, select):focus { outline: 3px solid #ffe5b3; outline-offset: 3px; }
+/* How far along a collection or a challenge is. */
+:is(.codex-progress, .challenge-row) progress { appearance: none; display: block; height: 6px; border: 0; border-radius: 3px; overflow: hidden; background: #a9c4d526; }
+:is(.codex-progress, .challenge-row) progress::-webkit-progress-bar { background: none; }
+:is(.codex-progress, .challenge-row) progress::-webkit-progress-value { background: var(--ui-amber); }
+:is(.codex-progress, .challenge-row) progress::-moz-progress-bar { background: var(--ui-amber); }

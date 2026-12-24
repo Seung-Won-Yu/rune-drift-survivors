@@ -80,7 +80,7 @@ export function nextExperimentCard(game, profile) {
 export function journeyScreen(profile) {
   const completed = completedChallenges(profile);
   const next = CHALLENGES.find(c => !completed.includes(c));
-  return `<details class="journey-board"><summary>숲의 도전 <span>${completed.length}/${CHALLENGES.length} 완료 · 기념품 해금</span></summary><p class="record-line">한 판을 마치면 도전이 기록돼요. 해금한 기념품은 출발 준비에서 선택하세요.</p><div class="challenge-list">${CHALLENGES.map(c => {
+  return `<details class="journey-board" open><summary>숲의 도전 <span>${completed.length}/${CHALLENGES.length} 완료 · 기념품 해금</span></summary><p class="record-line">한 판을 마치면 도전이 기록돼요. 해금한 기념품은 출발 준비에서 선택하세요.</p><div class="challenge-list">${CHALLENGES.map(c => {
     const progress = challengeProgress(profile, c), done = progress === c.target;
     return `<article class="challenge-row ${done ? 'complete' : ''}" data-challenge="${c.id}"><strong>${c.name} <span>${done ? '완료' : `${progress}/${c.target}`}</span></strong><p>${c.description}</p><small>보상 · ${KEEPSAKES[c.reward].name}</small><progress value="${progress}" max="${c.target}" aria-label="${c.name} 진행도"></progress></article>`;
   }).join('')}</div></details><p class="journey-preview">${next ? `다음 도전 · ${next.name} ${challengeProgress(profile, next)}/${next.target} · 보상: ${KEEPSAKES[next.reward].name}` : `숲의 도전 ${CHALLENGES.length}개 완료 · 해금한 기념품은 출발 준비에서 선택하세요.`}</p>`;
@@ -107,7 +107,7 @@ function departureKit(game, profile) {
 }
 function masteryBoard(game, profile) {
   const c = getCharacter(game.characterId), count = masteryCount(profile, c.id);
-  return `<details class="mastery-board"><summary>${c.name}의 숙련 <span>${count}/3 인장 · 성장 다시 뽑기 ${game.rerolls}회</span></summary><p class="record-line">이 동료로 달성한 기록이 남아요. 인장 3개를 모으면 이 동료의 다시 뽑기가 매 판 1회 늘어나요.</p><div class="mastery-seals">${masteryProgress(profile, c.id).map(seal => `<article class="${seal.current >= seal.target ? 'complete' : ''}"><strong>${seal.name}</strong><span>${seal.current}/${seal.target}</span></article>`).join('')}</div><p class="record-line">${UPGRADE_META[c.weapon].name}의 두 전투법을 서로 다른 판에서 선택 · ${UPGRADE_META[c.evolution].name} 진화 · 군주 격파</p>${profile.characters[c.id].vowWins ? `<p class="record-line">짙은 안개 군주 격파 ${profile.characters[c.id].vowWins}회</p>` : ''}</details>`;
+  return `<details class="mastery-board" open><summary>${c.name}의 숙련 <span>${count}/3 인장 · 성장 다시 뽑기 ${game.rerolls}회</span></summary><p class="record-line">이 동료로 달성한 기록이 남아요. 인장 3개를 모으면 이 동료의 다시 뽑기가 매 판 1회 늘어나요.</p><div class="mastery-seals">${masteryProgress(profile, c.id).map(seal => `<article class="${seal.current >= seal.target ? 'complete' : ''}"><strong>${seal.name}</strong><span>${seal.current}/${seal.target}</span></article>`).join('')}</div><p class="record-line">${UPGRADE_META[c.weapon].name}의 두 전투법을 서로 다른 판에서 선택 · ${UPGRADE_META[c.evolution].name} 진화 · 군주 격파</p>${profile.characters[c.id].vowWins ? `<p class="record-line">짙은 안개 군주 격파 ${profile.characters[c.id].vowWins}회</p>` : ''}</details>`;
 }
 function vowSelection(game, profile) {
   return `<section data-preparation-section="vow" class="vow-selection" aria-label="숲의 서약"><div class="companion-heading"><h2>숲의 서약</h2><span>첫 군주 격파 후 도전 해금</span></div><div class="vow-options" role="group" aria-label="난이도">${Object.entries(VOWS).map(([id, vow]) => `<button class="secondary" data-vow="${id}" aria-pressed="${game.vow === id}" ${canTakeVow(profile, id) ? '' : 'disabled'}><strong>${vow.name}</strong><span>${vow.change}</span><small class="vow-growth">${experiencePreview(game,game.keepsake,id)}${game.keepsake === 'bookmark' ? ' · 책갈피 포함' : ''}</small>${canTakeVow(profile, id) ? '' : '<small>군주를 한 번 쓰러뜨리면 열려요</small>'}</button>`).join('')}</div><p class="record-line">도전 격파 기록은 동료별로 남아요. 경험치 보너스는 기념품과 합산해요.</p></section>`;
@@ -118,12 +118,13 @@ function goalPlan(game, profile) {
   const entry = codexEntries(profile).find(e => e.id === game.goal);
   return `<section class="experiment-plan" aria-label="도감 수집 목표"><small>이번 판의 도감 목표</small><strong>${meta.name}</strong><p>${entry.hint}</p><p class="record-line">얻은 뒤 한 판을 마치면 기록돼요. 쓰러져도 발견은 남아요.</p><button class="secondary" data-clear-goal>수집 목표 지우기</button></section>`;
 }
+export const CAMP_TITLES = { prepare: '잿빛의 숲', journal: '숙련과 기록' };
 export function campScreen(game, profile, warning, section = 'prepare', preparation = 'inheritance') {
   const c = getCharacter(game.characterId), record = profile.characters[c.id];
   const entries = codexEntries(profile), found = entries.filter(e => e.found).length;
   const k = keepsakeStats(profile.keepsake), mastery = masteryCount(profile, c.id), mission = campMission(profile);
   const prepared = preparationPreview(game);
-  return `${appHeader('잿빛의 숲')}${appNavigation(section, found, entries.length, profile)}
+  return `${appHeader(CAMP_TITLES[section])}${appNavigation(section, found, entries.length, profile)}
   <div class="camp-content"><aside class="camp-stage" aria-label="선택한 동료와 전투 방식"><div class="camp-scene" aria-hidden="true"><div class="camp-stage-light"></div><img class="hero-art camp-portrait" src="${import.meta.env.BASE_URL}art/survivor/portrait-${c.id}-v1.webp" width="1024" height="1536" alt="" decoding="async"></div><div class="camp-stage-caption"><small>${UPGRADE_META[c.weapon].name} · 1단계로 출발</small><strong>${c.name}</strong><span>${c.title}</span><dl class="departure-stats" aria-label="현재 출발 능력">${[['hp','체력'],['speed','이동'],['magnet','수집']].map(([key,label])=>`<div><dt>${label}</dt><dd data-departure-stat="${key}">${prepared[key]}</dd></div>`).join('')}</dl></div>${companionRoster(game, profile)}<button class="camp-mastery-link" data-camp-section="journal">숙련 인장 ${mastery}/3 <span>다시 뽑기 ${game.rerolls}회 →</span></button>
   <div class="camp-stage-note"><p>${companionRhythm[c.id]}</p></div></aside>
   <section class="camp-controls camp-section" aria-label="출발 준비" ${section === 'prepare' ? '' : 'hidden'}>
