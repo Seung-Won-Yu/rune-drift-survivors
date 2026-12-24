@@ -56,7 +56,7 @@ export const RELICS = {
     name: '꺼지지 않는 숯',
     icon: 'ember',
     color: '#ffb077',
-    description: '불씨 적중 시 3초 연소. 연소 전문화가 있으면 연소 피해가 50% 증가해요.',
+    description: '불씨 적중 시 3초 연소. 불을 붙이는 전투법이면 연소 피해가 50% 증가해요.',
     change: '연소 초당 8 · 번지는 불꽃과 시너지'
   },
   fang: {
@@ -64,7 +64,7 @@ export const RELICS = {
     icon: 'sword',
     color: '#efb4a2',
     description: '검으로 정예와 군주를 더 강하게 공격해요. 일반 적에게 주는 검 피해는 감소해요.',
-    change: '검: 정예·보스 ×1.4 / 일반 적 ×0.9'
+    change: '검: 정예·군주 ×1.4 / 일반 적 ×0.9'
   },
   bell: {
     name: '서리 종',

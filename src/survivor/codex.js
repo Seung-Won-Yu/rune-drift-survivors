@@ -11,7 +11,7 @@ export const CODEX_GROUPS = { all: '전체', companions: '동료', weapons: '무
 export function inheritanceHint(profile, key) {
   const owner = Object.values(CHARACTERS).find(c => c.weapon === SPECIALIZATIONS[key]?.weapon);
   if (!owner) return '';
-  return `${owner.name}${isUnlocked(profile, owner.id) ? '에게' : ' 합류 후'} 전승할 수 있어요.`;
+  return `${owner.name}${isUnlocked(profile, owner.id) ? '의' : ' 합류 후'} 출발 전투법이 돼요.`;
 }
 
 // The codex reads the existing save. Opening a page never grants a discovery.
@@ -21,29 +21,29 @@ export function codexEntries(profile) {
       id: `companion:${c.id}`, group: 'companions', kind: '동료', name: c.name,
       found: isUnlocked(profile, c.id), color: c.color, art: c.art,
       description: c.description, change: `${UPGRADE_META[c.weapon].name} 시작 · ${c.trait}`,
-      hint: c.id === 'ash' ? '처음부터 함께하는 동료예요.' : `${unlockProgress(profile, c.id)} · 여정을 마치면 합류해요.`,
+      hint: c.id === 'ash' ? '처음부터 함께하는 동료예요.' : `${unlockProgress(profile, c.id)} · 한 판을 마치면 합류해요.`,
       use: '출발 전에 동료를 고르면 시작 무기와 기본 능력이 바뀌어요.'
     })),
     ...Object.entries(SPECIALIZATIONS).map(([key, s]) => ({
-      ...s, id: `branch:${key}`, group: 'weapons', kind: '전문화', found: profile.buildDiscoveries.includes(key),
-      hint: `${UPGRADE_META[s.weapon].name} ${SPECIALIZATION_RANK}단계 · 레벨 ${SPECIALIZATION_LEVEL}부터 성장 후보에 등장해요. ${s.name} 선택 후 여정을 마치세요.`,
-      use: `${inheritanceHint(profile, key)} 한 갈래를 골라 1단계부터 사용하며 무기는 다시 성장시켜요.`
+      ...s, id: `branch:${key}`, group: 'weapons', kind: '전투법', found: profile.buildDiscoveries.includes(key),
+      hint: `${UPGRADE_META[s.weapon].name} ${SPECIALIZATION_RANK}단계 · 레벨 ${SPECIALIZATION_LEVEL}부터 성장 후보에 등장해요. ${s.name} 선택 후 한 판을 마치세요.`,
+      use: `${inheritanceHint(profile, key)} 하나를 골라 1단계부터 쓰고 무기는 다시 키워요.`
     })),
     ...Object.entries(EVOLUTIONS).map(([key, recipe]) => ({
       ...UPGRADE_META[key], id: `evolution:${key}`, group: 'weapons', kind: '진화', found: profile.discoveries.includes(key),
       change: `진화 조건 · ${recipe.requirement}`,
-      hint: `${recipe.requirement}을 갖춘 뒤 레벨업에서 진화를 선택하고 여정을 마치세요.`,
+      hint: `${recipe.requirement}을 갖춘 뒤 레벨업에서 진화를 고르고 한 판을 마치세요.`,
       use: '발견한 진화의 조합은 도감에 남아요. 다음 판에서도 조건을 갖추어 진화해요.'
     })),
     ...Object.entries(RELICS).map(([key, r]) => ({
       ...r, id: `relic:${key}`, group: 'relics', kind: '유물', found: profile.relicDiscoveries.includes(key),
-      hint: `봉인 제단 또는 저주 상자의 보상에서 ${r.name} 선택 후 여정을 마치세요.`,
+      hint: `봉인 제단 또는 저주 상자의 보상에서 ${r.name} 선택 후 한 판을 마치세요.`,
       use: key === 'dew' ? '한 판에서 유물 두 개까지 지녀요. 첫빛의 책갈피의 경험치 보너스는 이슬 씨앗의 회복 충전량을 늘리지 않아요.' : '한 판에서 유물 두 개까지 지녀요. 보상 후보는 위험을 받아들이기 전에 살펴볼 수 있어요.'
     })),
     ...CHALLENGES.map(c => ({
       ...KEEPSAKES[c.reward], id: `keepsake:${c.reward}`, group: 'keepsakes', kind: '출발 기념품',
       icon: { seed: 'seed', ribbon: 'fleet', crown: 'crown', bookmark: 'book' }[c.reward], color: '#e8bf79',
-      found: canEquipKeepsake(profile, c.reward), description: '지난 여정에서 얻은 작은 힘으로 다음 출발을 준비해요.',
+      found: canEquipKeepsake(profile, c.reward), description: '지난 판에서 얻은 작은 힘으로 다음 출발을 준비해요.',
       hint: `${c.name} · ${challengeProgress(profile, c)}/${c.target} · ${c.description}`,
       use: '해금은 계속 유지돼요. 출발 준비에서 하나만 선택하며 빈손으로도 도전할 수 있어요.'
     }))
@@ -73,10 +73,10 @@ function goalSelection(profile, entry) {
   const release = before && !after;
   const weapon = entry.weapon ?? EVOLUTIONS[entry.id.split(':')[1]]?.weapon;
   const previous = selected ? null : codexEntries(profile).find(item => item.id === profile.goal)?.name ?? SPECIALIZATIONS[profile.experiment]?.name;
-  const note = release ? `${SPECIALIZATIONS[before].name} 전승을 풀고, 전투 중 새 갈래를 골라요.`
+  const note = release ? `${SPECIALIZATIONS[before].name} 전투법을 풀고, 싸우면서 새로 골라요.`
     : weapon && weapon !== character.weapon ? `필요한 무기: ${UPGRADE_META[weapon].name} · 성장 선택에서 먼저 획득하세요.`
     : '성장·보상 선택에서 목표와 관련된 후보를 표시해요.';
-  return `<div class="codex-target${selected ? ' is-tracked' : ''}"><small>${selected ? '이번 판 목표 · 추적 중' : '목표를 지정하면'}</small><strong>${character.name} · ${after ? SPECIALIZATIONS[after].name : '자유로운 출발'}</strong><p id="goal-preparation-note">${note}${previous ? `<span class="goal-replacement">기존 ‘${previous}’ 목표를 이 목표로 바꿔요.</span>` : ''}</p><button class="secondary codex-goal" data-codex-goal="${entry.id}" aria-pressed="${selected}" aria-describedby="goal-preparation-note">${selected ? '목표 해제' : release ? '전승 풀고 목표 지정' : previous ? '이 목표로 바꾸기' : '이번 판의 목표로 지정'}</button>${selected ? '<button class="primary codex-goal" data-goal-prepare>이 목표로 출발 준비 →</button>' : ''}</div>`;
+  return `<div class="codex-target${selected ? ' is-tracked' : ''}"><small>${selected ? '이번 판 목표 · 추적 중' : '목표를 지정하면'}</small><strong>${character.name} · ${after ? SPECIALIZATIONS[after].name : '자유로운 출발'}</strong><p id="goal-preparation-note">${note}${previous ? `<span class="goal-replacement">기존 ‘${previous}’ 목표를 이 목표로 바꿔요.</span>` : ''}</p><button class="secondary codex-goal" data-codex-goal="${entry.id}" aria-pressed="${selected}" aria-describedby="goal-preparation-note">${selected ? '목표 해제' : release ? '전투법 풀고 목표 지정' : previous ? '이 목표로 바꾸기' : '이번 판의 목표로 지정'}</button>${selected ? '<button class="primary codex-goal" data-goal-prepare>이 목표로 출발 준비 →</button>' : ''}</div>`;
 }
 export function codexScreen(profile, filter = 'all', selected = null, fromResult = false, detailOpen = false) {
   const entries = codexEntries(profile), found = entries.filter(e => e.found).length;
@@ -84,12 +84,12 @@ export function codexScreen(profile, filter = 'all', selected = null, fromResult
   const current = visible.find(e => e.id === selected) ?? visible[0];
   const inheritanceKey = current.id.startsWith('branch:') ? current.id.slice(7) : null;
   const heir = inheritanceKey ? Object.values(CHARACTERS).find(c => c.weapon === current.weapon && validInheritance(profile, c.id, inheritanceKey)) : null;
-  return `${appHeader('숲의 도감')}${appNavigation('codex', found, entries.length, profile)}<div class="codex-workspace" data-detail-open="${detailOpen}"><div class="codex-heading"><div><p class="eyebrow">COLLECTION</p><h2>숲에서 발견한 것들</h2></div><button class="secondary codex-back" data-close-codex>← ${fromResult ? '결과로 돌아가기' : '출발 준비'}</button></div>
-    <div class="codex-progress"><div><strong>${found}<span> / ${entries.length}</span></strong><span>발견과 해금</span></div><progress value="${found}" max="${entries.length}" aria-label="도감 수집 진행도"></progress><p>쓰러져도 발견은 남아요. 한 장씩 채우며 다음 여정을 준비하세요.</p></div>${!canEquipKeepsake(profile, 'bookmark') ? `<p class="collection-reward-hint"><strong>전투 발견 ${Math.min(3,discoveryCount(profile))}/3</strong><span>첫빛의 책갈피 · 첫 60초 경험치 +20%</span></p>` : ''}
+  return `${appHeader('숲의 도감')}${appNavigation('codex', found, entries.length, profile)}<div class="codex-workspace" data-detail-open="${detailOpen}"><div class="codex-heading"><div><h2>숲에서 발견한 것들</h2></div><button class="secondary codex-back" data-close-codex>← ${fromResult ? '결과로 돌아가기' : '출발 준비'}</button></div>
+    <div class="codex-progress"><div><strong>${found}<span> / ${entries.length}</span></strong><span>발견과 해금</span></div><progress value="${found}" max="${entries.length}" aria-label="도감 수집 진행도"></progress><p>쓰러져도 발견은 남아요. 한 장씩 채워 보세요.</p></div>${!canEquipKeepsake(profile, 'bookmark') ? `<p class="collection-reward-hint"><strong>전투 발견 ${Math.min(3,discoveryCount(profile))}/3</strong><span>첫빛의 책갈피 · 첫 60초 경험치 +20%</span></p>` : ''}
     <div class="codex-filters" role="group" aria-label="도감 분류">${Object.entries(CODEX_GROUPS).map(([key, label]) => {
       const group = entries.filter(e => key === 'all' || e.group === key);
       return `<button data-codex-filter="${key}" aria-pressed="${filter === key}">${label}<span>${group.filter(e => e.found).length}/${group.length}</span></button>`;
     }).join('')}</div>
     <div class="codex-layout"><div class="codex-list"><p class="codex-list-label" role="status">${CODEX_GROUPS[filter]} · ${visible.filter(e => e.found).length}/${visible.length} 기록 · 항목을 눌러 살펴보세요</p><div class="codex-grid" role="group" aria-label="도감 항목">${visible.map(e => `<button class="codex-card ${e.found ? 'is-found' : 'is-missing'}" data-codex-entry="${e.id}" aria-pressed="${e.id === current.id}" style="--tone:${e.color}"><span class="codex-art">${art(e)}</span><small>${e.kind}</small><strong>${e.name}</strong><span class="codex-state${profile.goal === e.id ? ' is-goal' : ''}">${profile.goal === e.id ? '이번 판 목표' : e.found ? e.group === 'companions' || e.group === 'keepsakes' ? '해금 완료' : '발견 완료' : e.group === 'companions' || e.group === 'keepsakes' ? '미해금' : '미발견'}</span></button>`).join('')}</div></div>
-    <section class="codex-detail" tabindex="0" aria-live="polite" aria-label="선택한 도감 항목" style="--tone:${current.color}"><button class="secondary codex-return" data-codex-list>← 도감 목록으로</button><div class="codex-detail-art">${art(current)}</div><small>${current.kind} · ${current.found ? '기록 완료' : '다음 발견을 기다리는 중'}</small><h2 tabindex="-1">${current.name}</h2><p>${current.description}</p><p class="codex-effect">${current.change}</p>${goalSelection(profile, current)}<div class="codex-hint"><strong>${current.found ? '발견 방법' : '이렇게 기록하세요'}</strong><p>${current.hint}</p></div><p class="record-line">${current.use}</p>${heir ? `<button class="secondary codex-goal" data-prepare-inheritance="${inheritanceKey}" data-heir="${heir.id}">${heir.name}로 전승 준비 →</button>` : ''}</section></div></div>`;
+    <section class="codex-detail" tabindex="0" aria-live="polite" aria-label="선택한 도감 항목" style="--tone:${current.color}"><button class="secondary codex-return" data-codex-list>← 도감 목록으로</button><div class="codex-detail-art">${art(current)}</div><small>${current.kind} · ${current.found ? '기록 완료' : '다음 발견을 기다리는 중'}</small><h2 tabindex="-1">${current.name}</h2><p>${current.description}</p><p class="codex-effect">${current.change}</p>${goalSelection(profile, current)}<div class="codex-hint"><strong>${current.found ? '발견 방법' : '이렇게 기록하세요'}</strong><p>${current.hint}</p></div><p class="record-line">${current.use}</p>${heir ? `<button class="secondary codex-goal" data-prepare-inheritance="${inheritanceKey}" data-heir="${heir.id}">${heir.name}로 출발 준비 →</button>` : ''}</section></div></div>`;
 }

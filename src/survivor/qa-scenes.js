@@ -13,7 +13,7 @@ import { createGame, updateGame, draftUpgrades, spawnEnemy, spawnBoss, orbitPosi
 import { getCharacter } from './characters.js';
 
 // Returns a fresh run already standing in the named moment.
-export function stageScene(name, previous, profile) {
+export function stageScene(name, previous, profile, notice = () => {}) {
   const character = name==='guardian-kills'?'grove':name.startsWith('manual-')?name.slice(7):['growth-ember-three','growth-ember-five','motion-ember-five','pickup-chase','loot-cap'].includes(name)?'ember'
     : ['growth-orbit-three','growth-orbit-five','motion-orbit-five','continuation-sword','continuation-ember'].includes(name)?'grove'
     : name.startsWith('character-') ? name.slice(10) : ['ember-coal','record-secondary','spectacle-flame'].includes(name) ? 'ember' : name === 'spectacle-rune' ? 'grove' : name === 'experiment-offer' ? previous.characterId : 'ash';
@@ -249,6 +249,16 @@ export function stageScene(name, previous, profile) {
       });
       enemy.speed = 0;
     }
+  } else if (name === 'sovereign-arrival') {
+    game.time = 239.6; game.level = 12; game.xpNeed = 1e9;
+    Object.assign(game.ranks, { sword: 4, ember: 2, orbit: 2 });
+    for (let i = 0; i < 9; i++) spawnEnemy(game, i % 3, false, { x: Math.cos(i * 2.4) * (150 + i * 16), y: Math.sin(i * 2.4) * (130 + i * 14) });
+  } else if (name === 'distant-ways') {
+    // Everything worth walking to is beyond the edges of the screen.
+    game.time = 100; game.player.hp = 45; game.nextElite = Infinity; game.spawnClock = Infinity; game.xpNeed = 1e9;
+    spawnEnemy(game, 2, true, { x: 1150, y: 240 }).speed = 0; game.swarms.pending = null;
+    game.encounters.push({ kind: 'altar', state: 'available', x: -1000, y: -420, progress: 0 }, { kind: 'chest', state: 'available', x: 260, y: 980, progress: 0 });
+    game.supplies = [{ x: 40, y: -900, age: 0 }];
   } else if (name === 'boss' || name === 'boss-thorns' || name === 'boss-kill' || name === 'boss-practice' || name === 'boss-hud-stack' || name === 'boss-hud-reward') {
     game.time = BOSS.arrival;
     game.ranks.sword = 3;

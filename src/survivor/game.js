@@ -65,7 +65,7 @@ export const SLAM = {
   damage: 24
 };
 export const UPGRADE_META = {
-  ...Object.fromEntries(Object.entries(SPECIALIZATIONS).map(([key, value]) => [key, { ...value, max: 1, kind: '무기 전문화 · 한 갈래 선택' }])),
+  ...Object.fromEntries(Object.entries(SPECIALIZATIONS).map(([key, value]) => [key, { ...value, max: 1, kind: '전투법 · 무기마다 하나' }])),
   dawn: {
     name: '여명의 검',
     icon: 'sword',

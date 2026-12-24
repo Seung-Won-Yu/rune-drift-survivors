@@ -8,7 +8,7 @@ const REACH = 34;
 
 export function createInput({ pad, field, active }) {
   const held = new Set();
-  let stick = { x: 0, y: 0, id: null };
+  let stick = { x: 0, y: 0, id: null }, lean = { x: 0, y: 0 };
   function reset() {
     held.clear();
     stick = { x: 0, y: 0, id: null };
@@ -22,7 +22,7 @@ export function createInput({ pad, field, active }) {
       const [x, y] = MOVES[code];
       if (x < 0) left = 1; else if (x > 0) right = 1; else if (y < 0) up = 1; else down = 1;
     }
-    return { x: right - left + stick.x, y: down - up + stick.y };
+    return { x: right - left + stick.x + lean.x, y: down - up + stick.y + lean.y };
   }
   function moveStick(event) {
     if (event.pointerId !== stick.id) return;
@@ -57,6 +57,8 @@ export function createInput({ pad, field, active }) {
   }
   return {
     reset, vector,
+    // The controller reports where its stick is every frame, so nothing is held over.
+    lean(x, y) { lean = { x, y }; },
     hold(event) { if (!MOVES[event.code]) return false; held.add(event.code); return true; },
     release(event) { held.delete(event.code); }
   };

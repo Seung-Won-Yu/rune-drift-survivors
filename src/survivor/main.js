@@ -27,7 +27,11 @@ import { loadProfile, saveProfile, recordRun } from './profile.js';
 import { campScreen } from './camp.js';
 import { codexScreen, CODEX_GROUPS, codexEntries } from './codex.js';
 import { selectAudioEvents } from './audio.js';
+import { moodOf } from './music.js';
+import { combatPacing } from './pacing.js';
 import { createInput } from './input.js';
+import { createGamepad } from './gamepad.js';
+import { moveFocus } from './focus.js';
 import { createSettings } from './settings.js';
 import { createHud } from './hud.js';
 import { icon } from './icons.js';
@@ -46,6 +50,7 @@ const settings = createSettings({ storage, soundButton: $('sound'), onReduced: (
 const audio = settings.audio, reduced = settings.reduced;
 const hud = createHud(settings);
 const input = createInput({ pad: $('touch'), field: $('world'), active: () => game.phase === 'playing' });
+const gamepad = createGamepad();
 let profile = loaded.profile,
   storageWarning = loaded.warning;
 function persist() {
@@ -54,6 +59,9 @@ function persist() {
 let game = createGame(Date.now(), profile.selected, profile.keepsake, profile.experiment, runPreparation(profile)),
   renderer = null,
   lastPhase = null,
+  phaseAt = 0,
+  steering = false,
+  pressedAt = 0,
   lastHud = 0,
   last = 0,
   accumulator = 0;
@@ -416,7 +424,7 @@ function panel(html, compact = false) {
       const body = document.createElement('div');
       body.className = 'folio-body';
       body.tabIndex = 0;
-      body.setAttribute('aria-label', '여정 안내');
+      body.setAttribute('aria-label', '안내');
       while ($('panel').firstElementChild !== actions) body.append($('panel').firstElementChild);
       $('panel').prepend(body);
     }
@@ -467,7 +475,7 @@ function syncPhase() {
     }
   }
   if (lastPhase === game.phase) return;
-  lastPhase = game.phase;
+  lastPhase = game.phase; phaseAt = performance.now();
   document.body.dataset.phase = game.phase;
   $('overlay').dataset.screen = game.phase === 'ready' ? campView : game.phase;
   resetInput();
@@ -549,7 +557,7 @@ function syncPhase() {
   } else if (game.phase === 'event') {
     panel(curseScreen(game));
     $('close-chest').onclick = leaveChest;
-    for (const [id, accept] of [['accept-curse',true],['decline-curse',false]]) $(id).onclick = () => { if (chooseCurse(game,accept)) { resetInput(); lastPhase=null; syncPhase(); } };
+    for (const [id, accept] of [['accept-curse',true],['decline-curse',false]]) $(id).onclick = () => { if (chooseCurse(game,accept)) { settings.wakeSound(); resetInput(); lastPhase=null; syncPhase(); } };
   } else if (game.phase === 'paused') {
     panel(pauseScreen(game, { section: pauseSection, preferences: settings.preferences, sound: settings.sound }), true);
     $('resume-game').onclick = resume;
@@ -604,6 +612,8 @@ function syncPhase() {
   }
   hud.update(game);
 }
+// The score steps back behind these while the player reads.
+const CHOOSING = ['upgrade', 'relic', 'event', 'preview', 'paused'];
 function tick(now) {
   if (qaPilot && game.phase === 'upgrade') {
     if (qaPilot.shouldReroll(game)) rerollUpgrades(game);
@@ -612,6 +622,7 @@ function tick(now) {
   if (qaPilot && game.phase === 'relic') choose(qaPilot.relic(game));
   if (qaPilot && game.phase === 'playing' && nearbyChest(game)) { openChest(game); chooseCurse(game,true); }
 
+  readGamepad(now);
   const dt = last ? Math.min(.1, (now - last) / 1000) : 0;
   last = now;
   if (game.phase === 'playing') {
@@ -627,7 +638,7 @@ function tick(now) {
   }
   if (game.events.length) {
     const events = new Set(game.events);
-    if (events.has('event-ready')) hud.notice('숲의 사건 발견 · 방향 안내를 따라가 보세요');else if (events.has('event-expired')) hud.notice('미완료 사건이 사라졌어요 · 다음 대결을 준비하세요');else if (events.has('curse')) hud.notice('저주 시작 · 18초 동안 살아남으세요');else if (events.has('recovery-ready')) hud.notice('숲의 열매가 열렸어요 · 가까이 가면 체력 +25');else if (events.has('boss-arrival')) hud.notice('재의 군주 출현 · 공격 예고를 보고 빈틈을 노리세요');else if (events.has('elite')) hud.notice(`${game.enemies.find(e => e.champion && e.hp > 0)?.name ?? '정예'} 출현 · ${CHAMPIONS.find(c => c.id === game.enemies.find(e => e.champion && e.hp > 0)?.champion)?.tip ?? '처치하면 체력 회복'}`);
+    if (events.has('event-ready')) hud.notice('숲의 사건 발견 · 방향 안내를 따라가 보세요', true);else if (events.has('event-expired')) hud.notice('미완료 사건이 사라졌어요 · 다음 대결을 준비하세요');else if (events.has('curse')) hud.notice('저주 시작 · 18초 동안 살아남으세요', true);else if (events.has('recovery-ready')) hud.notice('숲의 열매가 열렸어요 · 가까이 가면 체력 +25');else if (events.has('boss-arrival')) hud.notice('재의 군주 출현 · 공격 예고를 보고 빈틈을 노리세요', true);else if (events.has('elite')) hud.notice(`${game.enemies.find(e => e.champion && e.hp > 0)?.name ?? '정예'} 출현 · ${CHAMPIONS.find(c => c.id === game.enemies.find(e => e.champion && e.hp > 0)?.champion)?.tip ?? '처치하면 체력 회복'}`, true);
     if (events.has('elite-break')) hud.notice('정예 격파 · 체력 +15 · 주변 경험치가 모여요');
     else if (events.has('swarm-cleared')) hud.notice('무리 돌파 · 경험치가 모여요 · 다음 전투를 준비하세요');
     else if (events.has('swarm-arrival') && !events.has('elite') && !events.has('boss-arrival')) hud.notice(game.swarms.active?.marching ? '대열이 길을 가로막아요 · 틈으로 피하거나 공격으로 뚫으세요' : '무리가 몰려와요 · 빈 쪽으로 피하거나 한꺼번에 베어내세요');
@@ -645,11 +656,56 @@ function tick(now) {
   if (renderer) renderer.render(game, now);
   if (now - lastHud > 100) {
     hud.update(game);
+    if (settings.sound) audio.follow(moodOf(game, combatPacing(game)), { quiet: CHOOSING.includes(game.phase) });
     lastHud = now;
   }
   hud.retire(game, now);
   requestAnimationFrame(tick);
 }
+// Esc, P and the controller share one way out of whatever is open.
+function stepBack() {
+  if (game.phase === 'ready' && campView === 'codex') closeCodex();
+  else if (game.phase === 'preview') closePreview();
+  else if (game.phase === 'event') leaveChest();
+  else if (game.phase === 'playing') pause();
+  else if (game.phase === 'paused') resume();
+}
+function readGamepad(now) {
+  const pad = gamepad.read(now);
+  if (!pad) { input.lean(0, 0); return; }
+  if (pad.used) document.body.dataset.input = 'pad';
+  const dialog = document.querySelector('dialog[open]');
+  if (game.phase === 'playing' && !dialog) {
+    input.lean(pad.x, pad.y); steering = true;
+    if (pad.pressed.has('start')) pause();
+    else if (pad.pressed.has('confirm') && nearbyChest(game)) $('open-chest').click();
+    else if (pad.pressed.has('confirm') || pad.pressed.has('burst')) requestBurst();
+    else if (pad.pressed.has('skill')) requestSignature();
+    return;
+  }
+  input.lean(0, 0);
+  const root = dialog ?? $('panel');
+  // The stick that was steering when growth opened chooses nothing until it rests.
+  steering &&= !!(pad.x || pad.y);
+  if (pad.step && !steering) moveFocus(root, pad.step);
+  // The same button breaks through in a fight: a press that lands as growth
+  // opens must not buy the focused card.
+  if (pad.pressed.has('confirm') && now - phaseAt > 450) {
+    if (root.contains(document.activeElement) && document.activeElement.matches('button,summary,a,input')) document.activeElement.click();
+    else moveFocus(root, 'down');
+  } else if (pad.pressed.has('back')) { if (dialog) dialog.close(); else if (game.phase !== 'ready' || campView === 'codex') stepBack(); }
+  else if (pad.pressed.has('start') && game.phase === 'paused') resume();
+}
+const ARROWS = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
+for (const [type, device] of [['keydown', 'keys'], ['pointerdown', 'pointer']]) addEventListener(type, event => {
+  document.body.dataset.input = device;
+  if (!event.repeat) pressedAt = performance.now();
+  // Browsers do not take a controller button as leave to play sound; this is.
+  if (settings.sound && audio.state() === 'suspended' && ['ready', 'playing', 'ended'].includes(game.phase)) settings.wakeSound();
+}, true);
+addEventListener('gamepadconnected', () => { document.body.dataset.input = 'pad'; if (game.phase === 'playing') hud.notice('게임패드 연결 · A 돌파 · X 고유기 · Start 일시정지'); });
+// A controller that drops out mid-fight must not leave the hero standing alone.
+addEventListener('gamepaddisconnected', () => { input.lean(0, 0); if (document.body.dataset.input === 'pad') pause(); });
 // Letters are read from the key's position: a Korean input mode reports ㄷ or
 // 'Process' where the player pressed E.
 const pressed = event => ({ KeyE: 'e', KeyP: 'p', Digit1: '1', Digit2: '2', Digit3: '3', Numpad1: '1', Numpad2: '2', Numpad3: '3' })[event.code] ?? event.key.toLowerCase();
@@ -671,8 +727,14 @@ document.addEventListener('keydown', event => {
     }
     return;
   }
+  // Cards and panels answer to arrows by position. Tabs keep their own arrows.
+  if (['upgrade', 'relic'].includes(game.phase) && ARROWS[event.code] && !event.target.closest?.('[role="tab"]')) {
+    event.preventDefault();
+    if (!event.repeat || pressedAt > phaseAt) moveFocus($('panel'), ARROWS[event.code]);
+    return;
+  }
   // Native dropdown dismissal/typeahead must not resume the battlefield.
-  if (event.target.closest?.('select,textarea,input:not([type="checkbox"])')) return;
+  if (event.target.closest?.('select,textarea,input:not([type="checkbox"],[type="range"])')) return;
   if (key === 'escape' && document.fullscreenElement && !event.repeat) {
     event.preventDefault();
     document.exitFullscreen().catch(() => {});
@@ -680,8 +742,7 @@ document.addEventListener('keydown', event => {
   }
   if ((key === 'escape' || key === 'p') && !event.repeat) {
     event.preventDefault();
-    if (game.phase === 'ready' && campView === 'codex') { closeCodex(); return; }
-    if (game.phase === 'preview') closePreview();else if (game.phase === 'event') leaveChest(); else if (game.phase === 'playing') pause();else if (game.phase === 'paused') resume();
+    stepBack();
     return;
   }
   if (['upgrade', 'relic'].includes(game.phase) && ['1', '2', '3'].includes(key) && !event.repeat) {
@@ -712,7 +773,7 @@ document.addEventListener('visibilitychange', () => {
     audio.suspend();
     resetInput();
     pause();
-  }
+  } else if (['ready', 'ended'].includes(game.phase) && audio.state() === 'suspended') settings.wakeSound();
 });
 $('open-chest').onclick = () => { if (openChest(game)) { resetInput(); lastPhase=null; syncPhase(); } };
 $('preview-rewards').onclick = () => { if (inspectEncounter(game)) { audio.suspend(); resetInput(); lastPhase=null; syncPhase(); } };
@@ -740,7 +801,7 @@ if (import.meta.env.DEV && (visualPreview || new URLSearchParams(location.search
     snapshot: () => describeRun({ game, profile, storageWarning, preferences: settings.preferences, reduced: reduced(), audio: audio.state(), celebration: renderer?.celebration(game.time) ?? null }),
     scenario(name) {
       resetInput();
-      game = stageScene(name, game, profile);
+      game = stageScene(name, game, profile, hud.notice);
       lastPhase = null;
       syncPhase();
       last = 0;

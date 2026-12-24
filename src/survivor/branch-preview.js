@@ -34,7 +34,7 @@ export function openBranchPreview({branches,characterId,art,preferences,onClose}
   dialog.innerHTML=`<header><div><p class="eyebrow">같은 무기, 다른 전투</p><h2 id="branch-preview-title">전투법 비교</h2></div><button class="branch-preview-close" aria-label="미리보기 닫기" autofocus>×</button></header>
     <div class="branch-preview-tabs" role="tablist" aria-label="비교할 전투법">${options.map((key,i)=>`<button id="demo-tab-${key}" role="tab" data-demo-branch="${key}" aria-selected="${i===0}" aria-controls="branch-demo-panel" tabindex="${i===0?0:-1}">${collectionArt(key)}<span>${SPECIALIZATIONS[key].name}</span></button>`).join('')}</div>
     <section id="branch-demo-panel" class="branch-demo-body" role="tabpanel" tabindex="0" aria-labelledby="demo-tab-${options[0]}"><div class="branch-demo-scene"><canvas aria-hidden="true"></canvas><span class="branch-demo-caption">무기 ${SPECIALIZATION_RANK}단계 기준</span></div><div class="branch-demo-copy"></div></section>
-    <footer><p>살펴보는 동안 여정의 시간이 멈춰 있어요.</p><button class="primary" data-close-demo>선택 화면으로 <span aria-hidden="true">→</span></button></footer>`;
+    <footer><p>살펴보는 동안 전투가 멈춰 있어요.</p><button class="primary" data-close-demo>선택 화면으로 <span aria-hidden="true">→</span></button></footer>`;
   document.body.append(dialog);
   let painter, demo, frame=0, last=0, accumulator=0, selected=options[0], disposed=false;
   const system=matchMedia('(prefers-reduced-motion: reduce)');

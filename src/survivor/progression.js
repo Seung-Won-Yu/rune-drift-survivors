@@ -2,7 +2,7 @@ import { getCharacter, isUnlocked } from './characters.js';
 import { SPECIALIZATIONS, RELICS } from './expansion.js';
 
 export const VOWS = {
-  none: {name: '평온한 숲', hp: 1, damage: 1, xpBonus: 0, change: '기본 5분 여정'},
+  none: {name: '평온한 숲', hp: 1, damage: 1, xpBonus: 0, change: '기본 5분'},
   mist: {name: '짙은 안개', hp: 1.15, damage: 1.15, xpBonus: .15, change: '적 체력 +15% · 받는 피해 +15% · 경험치 +15%'}
 };
 export const vowStats = id => Object.hasOwn(VOWS, id) ? VOWS[id] : VOWS.none;
@@ -11,7 +11,7 @@ export const primaryBranches = id => Object.keys(SPECIALIZATIONS).filter(key => 
 export function masteryProgress(profile, id) {
   const row = profile.characters?.[getCharacter(id).id];
   return [
-    {id: 'branches', name: '두 갈래 탐구', current: primaryBranches(id).filter(key => row?.branches?.includes(key)).length, target: 2},
+    {id: 'branches', name: '두 전투법 익히기', current: primaryBranches(id).filter(key => row?.branches?.includes(key)).length, target: 2},
     {id: 'evolution', name: '시작 무기 진화', current: Number(!!row?.evolved), target: 1},
     {id: 'victory', name: '군주 격파', current: Number(row?.wins > 0), target: 1}
   ];

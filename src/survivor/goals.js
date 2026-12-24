@@ -7,19 +7,25 @@ export function goalMeta(id) {
   const [kind, key] = id.split(':');
   return {...(kind === 'branch' ? SPECIALIZATIONS[key] : kind === 'evolution' ? UPGRADE_META[key] : RELICS[key]), kind, key};
 }
+// One material the goal still needs, small enough to read as a sign and a count.
+const part = (sign, name, value, target) => ({sign, name, value: Math.min(target, value), target, done: value >= target});
 export function goalProgress(game) {
   const meta = goalMeta(game.goal);
   if (!meta) return null;
   const {kind, key, name} = meta;
   const complete = kind === 'relic' ? game.relics.includes(key) : game.ranks[key] > 0;
-  if (complete) return {...meta, state: 'complete', text: `${name} 달성 · 여정을 마치면 도감에 기록`};
+  if (complete) return {...meta, state: 'complete', text: `${name} 달성 · 한 판을 마치면 도감에 기록`};
   if (kind === 'branch') {
     const branch = specializationFor(game, meta.weapon);
-    return {...meta, state: branch ? 'changed' : 'preparing', text: branch ? `${name} · 다른 갈래를 골랐어요. 다음 판에 다시 도전` : `${name} · ${UPGRADE_META[meta.weapon].name} ${Math.min(SPECIALIZATION_RANK, game.ranks[meta.weapon])}/${SPECIALIZATION_RANK} · 레벨 ${Math.min(SPECIALIZATION_LEVEL, game.level)}/${SPECIALIZATION_LEVEL}`};
+    return {...meta, state: branch ? 'changed' : 'preparing', parts: branch ? null : [
+      part(meta.weapon, UPGRADE_META[meta.weapon].name, game.ranks[meta.weapon], SPECIALIZATION_RANK), part('level', '레벨', game.level, SPECIALIZATION_LEVEL)
+    ], text: branch ? `${name} · 다른 전투법을 골랐어요. 다음 판에 다시 도전` : `${name} · ${UPGRADE_META[meta.weapon].name} ${Math.min(SPECIALIZATION_RANK, game.ranks[meta.weapon])}/${SPECIALIZATION_RANK} · 레벨 ${Math.min(SPECIALIZATION_LEVEL, game.level)}/${SPECIALIZATION_LEVEL}`};
   }
   if (kind === 'evolution') {
     const path = EVOLUTIONS[key];
-    return {...meta, state: 'preparing', text: canEvolve(game, key) ? `${name} 준비 완료 · 다음 성장에서 선택` : `${name} · ${UPGRADE_META[path.weapon].name} ${Math.min(3, game.ranks[path.weapon])}/3 · ${UPGRADE_META[path.support].name} ${Math.min(1, game.ranks[path.support])}/1 · 정예 ${Math.min(1, game.eliteKills)}/1`};
+    return {...meta, state: 'preparing', parts: canEvolve(game, key) ? null : [
+      part(path.weapon, UPGRADE_META[path.weapon].name, game.ranks[path.weapon], 3), part(path.support, UPGRADE_META[path.support].name, game.ranks[path.support], 1), part('horns', '정예 처치', game.eliteKills, 1)
+    ], text: canEvolve(game, key) ? `${name} 준비 완료 · 다음 성장에서 선택` : `${name} · ${UPGRADE_META[path.weapon].name} ${Math.min(3, game.ranks[path.weapon])}/3 · ${UPGRADE_META[path.support].name} ${Math.min(1, game.ranks[path.support])}/1 · 정예 ${Math.min(1, game.eliteKills)}/1`};
   }
   return {...meta, state: game.relics.length >= 2 ? 'missed' : 'preparing', text: game.relics.length >= 2 ? `${name} · 유물 자리를 모두 채웠어요. 다음 판에 다시 도전` : `${name} · 제단·상자의 보상 후보를 확인하세요`};
 }

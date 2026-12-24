@@ -8,8 +8,10 @@ import { drawEnemyGround, drawEnemyWarnings } from './enemy-render.js';
 import { ENCOUNTERS } from './encounters.js';
 import { orbitPositions } from './game.js';
 import { BOSS } from './boss.js';
-import { nearestRecovery, recoveryTimeLeft, RECOVERY } from './field.js';
+import { recoveryTimeLeft, RECOVERY } from './field.js';
 import { evolutionFeedback, evolutionFrame } from './evolution-feedback.js';
+import { entranceFrame, tremble, drawRoar, drawEntrance } from './sovereign-entrance.js';
+import { drawWays } from './wayfinding.js';
 import { drawWeaponMotif } from './weapon-motifs.js';
 import { drawFootfall, drawMaterialHit, drawChampionCrest } from './combat-ink.js';
 import { companionFrame, creatureFrame, remnantFrame, bossFrame, bossRemnantFrame } from './actor-animation.js';
@@ -51,6 +53,25 @@ export async function prepareArt(art) {
   return art;
 }
 const GROUND_UNITS = 512;
+// The painting does not quite meet itself. Dissolve a strip of each far edge
+// over the near one, so no straight joins run across the forest floor.
+function bakeGround(image, tile) {
+  const size = tile.width, join = Math.round(size / 12), whole = size + join;
+  const sheet = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
+  const strip = (from, w, h, sx, sy, dx, dy) => {
+    const cut = sheet(w, h), ink = cut.getContext('2d'), fade = ink.createLinearGradient(0, 0, dx, dy);
+    ink.drawImage(from, sx, sy, w, h, 0, 0, w, h);
+    fade.addColorStop(0, '#000'); fade.addColorStop(1, '#0000');
+    ink.globalCompositeOperation = 'destination-in'; ink.fillStyle = fade; ink.fillRect(0, 0, w, h);
+    return cut;
+  };
+  const full = sheet(whole, whole), paint = full.getContext('2d'); paint.imageSmoothingQuality = 'high';
+  paint.drawImage(image, 0, 0, whole, whole);
+  paint.drawImage(strip(full, join, whole, size, 0, join, 0), 0, 0);
+  const ink = tile.getContext('2d');
+  ink.drawImage(full, 0, 0);
+  ink.drawImage(strip(full, size, join, 0, size, 0, join), 0, 0);
+}
 const FONT = '"Ash Interface", "Ash Interface Extra", system-ui, sans-serif';
 // Four walking poses for the mushroom, the only creature without a motion atlas.
 function createMushroom(image) {
@@ -83,7 +104,7 @@ export function createRenderer(canvas, art, preferences = {motion: 'system', dam
   const mushroom = createMushroom(art.mushroom);
   const light = createForestLight(), gems = createGems();
   const groundTile = document.createElement('canvas');
-  let evolution = null, pattern = null, detail = 3, slow = 0, seen = 0, lastFrame = 0;
+  let evolution = null, sovereignAt = null, pattern = null, detail = 3, slow = 0, seen = 0, lastFrame = 0;
   const systemMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const reduced = {get matches() { return reduceMotion(preferences, systemMotion.matches); }};
   function resize() {
@@ -95,13 +116,12 @@ export function createRenderer(canvas, art, preferences = {motion: 'system', dam
     scale = Math.min(1.5, Math.max(.74, Math.min(width / 800, height / 680)));
     // Bake the painted floor at exactly one source pixel per screen pixel, so it
     // is never shrunk to a thumbnail first and enlarged again on dense screens.
+    // Where the painting runs out it repeats a little sooner; it is not enlarged.
     const size = Math.max(256, Math.min(art.ground.naturalWidth, Math.round(GROUND_UNITS * scale * dpr)));
     if (groundTile.width !== size || !pattern) {
       groundTile.width = groundTile.height = size;
-      const ink = groundTile.getContext('2d'); ink.imageSmoothingQuality = 'high';
-      ink.drawImage(art.ground, 0, 0, size, size);
+      bakeGround(art.ground, groundTile);
       pattern = ctx.createPattern(groundTile, 'repeat');
-      pattern.setTransform(new DOMMatrix().scale(GROUND_UNITS / size));
     }
   }
   // Start at the screen's own density. Only a device that keeps missing frames
@@ -201,7 +221,20 @@ export function createRenderer(canvas, art, preferences = {motion: 'system', dam
     ctx.imageSmoothingQuality = 'high';
     ctx.save();
     const crowdKick = combatKick(game, reduced.matches), bladeKick = contactKick(game, reduced.matches);
-    const camera = [width / 2 + crowdKick.x + bladeKick.x, height * .53 + crowdKick.y + bladeKick.y, scale, p.x, p.y];
+    const sovereign = game.enemies.find(e => e.boss && e.hp > 0);
+    if (!sovereign) sovereignAt = null;
+    else if (sovereign.entrance > 0) sovereignAt ??= game.time;
+    const entrance = entranceFrame(sovereignAt, game.time, reduced.matches), roar = tremble(entrance);
+    // The world lands on whole screen pixels, so the painted floor is copied
+    // rather than resampled and nothing shimmers while the camera follows.
+    const settle = (place, centre) => Math.round((place - centre * scale) * dpr);
+    const originX = settle(width / 2 + crowdKick.x + bladeKick.x + roar.x, p.x), originY = settle(height * .53 + crowdKick.y + bladeKick.y + roar.y, p.y);
+    const camera = [originX / dpr + p.x * scale, originY / dpr + p.y * scale, scale, p.x, p.y];
+    ctx.setTransform(1, 0, 0, 1, originX, originY);
+    ctx.imageSmoothingEnabled = false; ctx.fillStyle = pattern;
+    ctx.fillRect(-originX, -originY, canvas.width, canvas.height);
+    ctx.imageSmoothingEnabled = true;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.translate(camera[0], camera[1]);
     ctx.scale(scale, scale);
     ctx.translate(-p.x, -p.y);
@@ -215,8 +248,6 @@ export function createRenderer(canvas, art, preferences = {motion: 'system', dam
     const damageLabels = crowded || pendingDamage.length > 8 ? new Set(pendingDamage
       .sort((a, b) => (a.x - p.x) ** 2 + (a.y - p.y) ** 2 - ((b.x - p.x) ** 2 + (b.y - p.y) ** 2)).slice(0, 8)) : null;
     const visible = (o, x = 120, y = 150) => Math.abs(o.x - p.x) <= viewW / 2 + x && Math.abs(o.y - p.y) <= viewH / 2 + y;
-    ctx.fillStyle = pattern;
-    ctx.fillRect(left - 50, top - 50, viewW + 100, viewH + 100);
     const scenery = sceneryIn(left, top, left + viewW, top + viewH);
     for (const prop of scenery) drawScenery(ctx, art.props, prop);
     drawEnemyGround(ctx, game);
@@ -611,50 +642,7 @@ export function createRenderer(canvas, art, preferences = {motion: 'system', dam
     drawEnemyWarnings(ctx, game, reduced.matches, scale);
     // Enemy thorns stay above decorative player effects at their live positions.
     for (const thorn of game.thorns) drawBossThorn(ctx, thorn, reduced.matches);
-    const boss = game.enemies.find(e => e.boss);
-    if (boss && (Math.abs(boss.x - p.x) > viewW / 2 - 70 || Math.abs(boss.y - p.y) > viewH / 2 - 90)) {
-      const dx = boss.x - p.x,
-        dy = boss.y - p.y,
-        t = Math.min((viewW / 2 - 45) / Math.max(1, Math.abs(dx)), (viewH / 2 - 95) / Math.max(1, Math.abs(dy)));
-      ctx.save();
-      ctx.translate(p.x + dx * t, p.y + dy * t);
-      ctx.rotate(Math.atan2(dy, dx));
-      ctx.fillStyle = '#ffcd92';
-      ctx.strokeStyle = '#291d1e';
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.moveTo(12, 0);
-      ctx.lineTo(-8, -8);
-      ctx.lineTo(-4, 0);
-      ctx.lineTo(-8, 8);
-      ctx.closePath();
-      ctx.stroke();
-      ctx.fill();
-      ctx.restore();
-    }
-    const recovery = nearestRecovery(game);
-    if (recovery && p.hp / p.maxHp < .6 && (Math.abs(recovery.x - p.x) > viewW / 2 - 60 || Math.abs(recovery.y - p.y) > viewH / 2 - 100)) {
-      const dx = recovery.x - p.x,
-        dy = recovery.y - p.y,
-        t = Math.min((viewW / 2 - 40) / Math.max(1, Math.abs(dx)), (viewH / 2 - 105) / Math.max(1, Math.abs(dy)));
-      const x = p.x + dx * t,
-        y = p.y + dy * t;
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.rotate(Math.atan2(dy, dx));
-      ctx.fillStyle = '#ffe1a8';
-      ctx.strokeStyle = '#263729';
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.moveTo(11, 0);
-      ctx.lineTo(-7, -7);
-      ctx.lineTo(-7, 7);
-      ctx.closePath();
-      ctx.stroke();
-      ctx.fill();
-      ctx.restore();
-      label('회복', x, y + 24, '#ffe1a8', 12);
-    }
+    drawRoar(ctx, entrance, sovereign, reduced.matches);
     if (game.recoveryFlash) {
       const flash = game.recoveryFlash,
         progress = flash.age / .8;
@@ -668,6 +656,8 @@ export function createRenderer(canvas, art, preferences = {motion: 'system', dam
       ctx.globalAlpha = 1;
     }
     ctx.restore();
+    drawEntrance(ctx, entrance, { width, height }, FONT);
+    if (game.phase === 'playing') drawWays(ctx, game, { width, height, scale }, FONT, reduced.matches);
     if (p.hp / p.maxHp < .3 && game.phase === 'playing') {
       // Danger closes in from the edges; the middle stays clear to steer by.
       ctx.globalAlpha = reduced.matches ? .6 : .5 + .15 * Math.sin(game.time * 5);

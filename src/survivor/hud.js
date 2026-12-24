@@ -18,16 +18,20 @@ import { collectionArt } from './collection-art.js';
 
 const $ = id => document.getElementById(id);
 
+// What a goal still needs: a sign and a count each, with the words for assistive tech.
+const recipe = (name, parts, chosen) => `<strong>${chosen ? '<small>목표</small> ' : ''}${name}</strong>${parts.map(part => `<span class="recipe-part${part.done ? ' is-done' : ''}" role="img" aria-label="${part.name} ${part.value}/${part.target}">${icon(part.sign)}<b>${part.done ? '✓' : `${part.value}/${part.target}`}</b></span>`).join('')}`;
+
 export function createHud(settings) {
-  let earned = null, noticeUntil = 0;
-  let beltKey = '';
+  let earned = null, noticeUntil = 0, newsUntil = 0, waiting = '';
+  let beltKey = '', hintShown = '';
+  const coarse = matchMedia('(pointer:coarse)');
+  const hand = () => document.body.dataset.input === 'pad' ? 'pad' : coarse.matches ? 'touch' : 'keys';
   // One instruction at a time, in the order a first run needs them.
   function coachLine(game, firstSkill) {
-    const touch = matchMedia('(pointer:coarse)').matches;
-    if (firstSkill) return touch ? '고유기 충전 완료 · 오른쪽 버튼을 눌러 보세요' : '고유기 충전 완료 · 방향을 정하고 E를 누르세요';
-    if (game.time < 5) return touch ? '화면을 끌어 움직이세요 · 공격은 자동이에요' : 'WASD로 움직이세요 · 공격은 자동이에요';
+    if (firstSkill) return { touch: '고유기 충전 완료 · 오른쪽 버튼을 눌러 보세요', pad: '고유기 충전 완료 · 방향을 정하고 X를 누르세요', keys: '고유기 충전 완료 · 방향을 정하고 E를 누르세요' }[hand()];
+    if (game.time < 5) return { touch: '화면을 끌어 움직이세요 · 공격은 자동이에요', pad: '왼쪽 스틱으로 움직이세요 · 공격은 자동이에요', keys: 'WASD로 움직이세요 · 공격은 자동이에요' }[hand()];
     if (game.time < 11) return '쓰러진 적이 남긴 파란 조각을 모으세요';
-    if (game.time < 16 && !game.burst.uses) return touch ? '둘러싸이면 돌파를 눌러 빠져나오세요' : '둘러싸이면 Space로 돌파하세요';
+    if (game.time < 16 && !game.burst.uses) return { touch: '둘러싸이면 돌파를 눌러 빠져나오세요', pad: '둘러싸이면 A로 돌파하세요', keys: '둘러싸이면 Space로 돌파하세요' }[hand()];
     return '';
   }
   function update(game) {
@@ -51,7 +55,7 @@ export function createHud(settings) {
     skill.style.setProperty('--signature-color',ability.color);
     skill.style.setProperty('--burst-ready',String(game.signature.charge));
     $('signature-control-name').textContent=ability.control;
-    $('signature-control-state').textContent=skillReady?(matchMedia('(pointer:coarse)').matches?'발동':'E'):ability.state==='rest'?'회복 중':ability.state==='guard'?'보호 중':`${Math.floor(game.signature.charge*100)}%`;
+    $('signature-control-state').textContent=skillReady?{touch:'발동',pad:'X',keys:'E'}[hand()]:ability.state==='rest'?'회복 중':ability.state==='guard'?'보호 중':`${Math.floor(game.signature.charge*100)}%`;
     const skillWeapon=getCharacter(game.characterId).weapon;
     if(skill.dataset.signatureWeapon!==skillWeapon){$('signature-control-icon').innerHTML=icon(skillWeapon);skill.dataset.signatureWeapon=skillWeapon;}
     skill.title=ability.description;
@@ -63,7 +67,7 @@ export function createHud(settings) {
       $('encounter-name').textContent = `${encounterDirection(game, encounter)} ${meta.name}`;
       $('encounter-hud').classList.toggle('is-cursed', encounter.kind === 'chest' && encounter.state === 'active');
       const deadline = encounter.kind === 'chest' && encounter.state === 'active' ? '' : ` · 마감 ${encounterTimeLeft(game)}초`;
-      $('encounter-copy').textContent = ( encounter.kind === 'chest' && encounter.state === 'active' ? `저주 ${Math.ceil(meta.duration-encounter.progress)}초 · 일반 적 속도·접촉 피해 +25%` : encounter.kind === 'altar' && encounter.state === 'active' ? `봉인 ${Math.min(10,Math.floor(encounter.progress))}/10초 · ${distance <= meta.radius ? '범위 안에서 버티세요' : '제단으로 돌아가면 계속 진행'}` : encounter.kind === 'altar' ? `${Math.round(distance)} 거리 · 원 안에서 10초 버티면 유물` : `${Math.round(distance)} 거리 · 저주를 견디면 유물`) + deadline;
+      $('encounter-copy').textContent = ( encounter.kind === 'chest' && encounter.state === 'active' ? `저주 ${Math.ceil(meta.duration-encounter.progress)}초 · 일반 적 속도·접촉 피해 +25%` : encounter.kind === 'altar' && encounter.state === 'active' ? `봉인 ${Math.min(10,Math.floor(encounter.progress))}/10초 · ${distance <= meta.radius ? '범위 안에서 버티세요' : '제단으로 돌아가면 계속 진행'}` : encounter.kind === 'altar' ? '10초 버티면 유물' : '저주를 견디면 유물') + deadline;
     }
     $('open-chest').hidden = !nearbyChest(game);
     $('preview-rewards').hidden = !encounter || !!nearbyChest(game) || (encounter.kind === 'chest' && encounter.state === 'active');
@@ -109,7 +113,7 @@ export function createHud(settings) {
     const remaining=burstCooldown(game),ready=canBurst(game),burst=$('burst');
     burst.disabled=!ready;burst.classList.toggle('is-ready',ready);
     burst.style.setProperty('--burst-ready',String(1-Math.min(1,remaining/BURST.cooldown)));
-    $('burst-state').textContent=remaining>0?`${remaining.toFixed(1)}초`:matchMedia('(pointer:coarse)').matches?'준비':'Space';
+    $('burst-state').textContent=remaining>0?`${remaining.toFixed(1)}초`:{touch:'준비',pad:'A',keys:'Space'}[hand()];
     burst.setAttribute('aria-label',ready?'돌파 · Space':`돌파 준비 중 · ${remaining.toFixed(1)}초`);
     const firstSkill=skillReady && game.signature.activations===0;
     const lesson = coachLine(game, firstSkill), coach = $('coach');
@@ -121,7 +125,10 @@ export function createHud(settings) {
     const recipeStarted = guidance.kind !== 'progress' || guidance.progress.parts.some(part => part.done);
     $('evolution-hint').hidden = needsRecovery && game.phase === 'playing' || !trackedGoal && !recipeStarted;
     $('evolution-hint').classList.toggle('is-ready', trackedGoal ? trackedGoal.state === 'complete' : guidance.kind === 'progress' && guidance.progress.ready);
-    $('evolution-hint').textContent = trackedGoal ? `목표 · ${trackedGoal.text}` : guidance.hint;
+    const parts = trackedGoal ? trackedGoal.parts : guidance.kind === 'progress' && !guidance.progress.ready ? guidance.progress.parts : null;
+    const hint = parts ? recipe(trackedGoal ? trackedGoal.name : `${guidance.progress.name} 진화`, parts, !!trackedGoal)
+      : trackedGoal ? `목표 · ${trackedGoal.text}` : guidance.hint;
+    if (hint !== hintShown) { hintShown = hint; $('evolution-hint').innerHTML = hint; }
     const loadout = weaponLoadout(game);
     const signature = weaponBeltKey(loadout);
     if (signature !== beltKey) {
@@ -129,9 +136,13 @@ export function createHud(settings) {
       $('weapons').innerHTML = loadout.map(w => w.rank ? `<button type="button" data-inspect-weapon="${w.family}" class="weapon-slot${w.branch ? ' is-specialized' : ''}${w.evolution ? ' is-evolved' : ''}${w.ready ? ' is-ready' : ''}" data-weapon="${w.family}" data-weapon-art="${w.art}" style="--tone:${w.color}" aria-label="${w.label}" title="${w.label} · 장비 살펴보기">${collectionArt(w.art)}${w.stageLabel ? `<small class="weapon-state" aria-hidden="true">${w.stageLabel}</small>` : ''}<span aria-hidden="true">${w.rank}</span></button>` : `<div class="weapon-slot is-empty" aria-label="빈 무기 슬롯"><span aria-hidden="true">+</span></div>`).join('');
     }
   }
-  function notice(text) {
-    $('notice').textContent = text;
-    noticeUntil = performance.now() + 2600;
+  // News of the run (who arrived, what opened) holds the line for a moment;
+  // a tip that lands on top of it follows instead of replacing it.
+  function notice(text, news = false) {
+    const now = performance.now();
+    if (!news && now < newsUntil) { waiting = text; return; }
+    $('notice').textContent = text; waiting = '';
+    noticeUntil = now + 2600; newsUntil = news ? now + 1500 : 0;
     $('notice').classList.add('show');
   }
   function showReceipt(game, receipt) {
@@ -142,7 +153,7 @@ export function createHud(settings) {
     node.innerHTML = `<span class="receipt-art" aria-hidden="true">${collectionArt(receipt.art)}</span><span><small>${receipt.label}</small><strong>${receipt.name}</strong><span>${receipt.detail}</span></span>`;
   }
   function clear() {
-    earned = null; noticeUntil = 0;
+    earned = null; noticeUntil = newsUntil = 0; waiting = '';
     $('reward-notice').hidden = true;
     $('reward-notice').textContent = '';
     $('notice').textContent = '';
@@ -151,7 +162,8 @@ export function createHud(settings) {
   // Brief messages retire on their own clock, every frame.
   function retire(game, now) {
     $('reward-notice').hidden = !earned || earned.game !== game || game.phase !== 'playing' || game.time >= earned.until;
-    if (now > noticeUntil) $('notice').classList.remove('show');
+    if (waiting && now >= newsUntil) notice(waiting);
+    else if (now > noticeUntil) $('notice').classList.remove('show');
   }
   return {
     update, notice, showReceipt, clear, retire,

@@ -12,11 +12,11 @@ const scenario = (page, name) => page.evaluate(name => window.__ASH_QA__.scenari
 for(const viewport of [{width:1280,height:720},{width:320,height:568},{width:740,height:360}]){
  test(`an earned next combat style starts through inheritance without repeating discovery at ${viewport.width}`,async({page})=>{
   await page.setViewportSize(viewport);await scenario(page,'record-known-experiment');
-  await expect(page.getByRole('button',{name:'이 전투법 전승하기',exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:'이 전투법으로 준비',exact:true})).toBeVisible();
   const before=await snapshot(page);expect(before.profile.inheritances.ash).toBe('sweep');
-  await expect(page.locator('.next-experiment')).toContainText('발견한 갈래 전승');
+  await expect(page.locator('.next-experiment')).toContainText('발견한 전투법');
   await expect(page.locator('.next-experiment')).toContainText('시작 무기는 1단계');
-  const action=page.getByRole('button',{name:'이 전투법 전승하기',exact:true});await action.click();
+  const action=page.getByRole('button',{name:'이 전투법으로 준비',exact:true});await action.click();
   const prepared=await snapshot(page);expect(prepared.phase).toBe('ready');
   expect(prepared.profile.selected).toBe('ash');expect(prepared.profile.inheritances.ash).toBe('duelist');
   expect(prepared.profile.experiment).toBeNull();expect(prepared.profile.goal).toBeNull();
@@ -35,8 +35,8 @@ for(const viewport of [{width:1280,height:720},{width:320,height:568},{width:740
 test('an earned next style remains usable in memory when its save fails',async({page})=>{
  await page.addInitScript(()=>{Storage.prototype.setItem=()=>{throw new Error('quota');};});
  await reload(page);await scenario(page,'record-known-experiment');
- await expect(page.getByRole('button',{name:'이 전투법 전승하기',exact:true})).toBeVisible();const before=await snapshot(page);
- await page.getByRole('button',{name:'이 전투법 전승하기',exact:true}).click();
+ await expect(page.getByRole('button',{name:'이 전투법으로 준비',exact:true})).toBeVisible();const before=await snapshot(page);
+ await page.getByRole('button',{name:'이 전투법으로 준비',exact:true}).click();
  await expect(page.locator('.storage-note')).toContainText('기록을 저장하지 못했어요');
  expect((await snapshot(page)).profile.inheritances.ash).toBe('duelist');
  await page.getByRole('button',{name:'숲에 들어가기',exact:true}).click();const fresh=await snapshot(page);
@@ -275,12 +275,12 @@ test('a completed or changed target is explained in pause without promising anot
  await page.evaluate(()=>localStorage.setItem('ash-profile-v1',JSON.stringify({version:1,goal:'branch:sweep'})));await reload(page);
  await scenario(page,'branch-sword');await expect(page.locator('.goal-guidance')).toContainText('지금 선택 가능');
  await page.locator('[data-upgrade="duelist"]').click();await page.keyboard.press('Escape');
- await expect(page.locator('.goal-guidance')).toContainText('다른 갈래 선택');
- await expect(page.locator('.goal-guidance')).toContainText('다음 여정');
+ await expect(page.locator('.goal-guidance')).toContainText('다른 전투법 선택');
+ await expect(page.locator('.goal-guidance')).toContainText('다음 판');
  await expect(page.locator('.goal-guidance .recipe-parts')).toHaveCount(0);
  await scenario(page,'branch-sword');await page.locator('[data-upgrade="sweep"]').click();await page.keyboard.press('Escape');
  await expect(page.locator('.goal-guidance')).toContainText('목표 달성');
- await expect(page.locator('.goal-guidance')).toContainText('여정을 마치면 도감에 기록');
+ await expect(page.locator('.goal-guidance')).toContainText('한 판을 마치면 도감에 기록');
  expect((await snapshot(page)).profile.buildDiscoveries).toEqual([]);
 });
 
@@ -610,7 +610,7 @@ test('codex goal persists, marks eligible growth, records on defeat and complete
 
 test('tracked relic highlights only its promised offer and stays unrecorded until the journey ends', async ({page}) => {
   await scenario(page, 'event-altar');
-  await page.getByRole('button', {name:'보상 후보 살펴보기'}).click();
+  await page.getByRole('button', {name:'보상 보기'}).click();
   const promised = (await snapshot(page)).encounters[0].rewards;
   const key = promised.find(id => ['dew', 'briar'].includes(id)); expect(key).toBeTruthy();
   await scenario(page, 'record-unlock');
@@ -628,7 +628,7 @@ test('tracked relic highlights only its promised offer and stays unrecorded unti
   await page.locator(`[data-relic="${key}"]`).click();
   const selected = await snapshot(page); expect(selected.goalProgress.state).toBe('complete');
   expect(selected.profile.goal).toBe(`relic:${key}`); expect(selected.profile.relicDiscoveries).toEqual([]);
-  await page.keyboard.press('Escape'); await expect(page.locator('.build-summary')).toContainText('여정을 마치면 도감에 기록');
+  await page.keyboard.press('Escape'); await expect(page.locator('.build-summary')).toContainText('한 판을 마치면 도감에 기록');
 });
 
 for (const viewport of [{width:1280,height:720},{width:390,height:844},{width:740,height:360}]) {
@@ -782,7 +782,7 @@ for (const viewport of [{width:1280,height:720}, {width:320,height:740}, {width:
     const box = await page.locator('.next-experiment').boundingBox();
     expect(box.x).toBeGreaterThanOrEqual(0); expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
     await page.screenshot({path:`output/playwright/survivor/next-experiment-${viewport.width}.png`});
-    await page.getByRole('button', {name:'이 빌드로 다음 판 준비'}).focus();
+    await page.getByRole('button', {name:'다음 판에 써 보기'}).focus();
     await page.keyboard.press('Enter');
     await expect(page.locator('.experiment-plan')).toContainText('일점 검법');
     await expect(page.getByRole('button', {name:'숲에 들어가기'})).toBeInViewport();
@@ -815,7 +815,7 @@ for (const viewport of [{width:1280,height:720}, {width:320,height:740}, {width:
 
 test('an experiment allows another branch and can be cleared before departure', async ({page}) => {
   await scenario(page, 'record-experiment');
-  await page.getByRole('button', {name:'이 빌드로 다음 판 준비'}).click();
+  await page.getByRole('button', {name:'다음 판에 써 보기'}).click();
   await scenario(page, 'experiment-offer');
   await page.locator('[data-upgrade="sweep"]').click();
   await page.keyboard.press('Escape');
@@ -830,7 +830,7 @@ test('an experiment allows another branch and can be cleared before departure', 
 
 test('selecting another companion clears an incompatible experiment and saves that choice', async ({page}) => {
   await scenario(page, 'record-experiment');
-  await page.getByRole('button', {name:'이 빌드로 다음 판 준비'}).click();
+  await page.getByRole('button', {name:'다음 판에 써 보기'}).click();
   await page.locator('[data-character="ember"]').click();
   await expect(page.locator('.experiment-plan')).toHaveCount(0);
   await reload(page); const state = await snapshot(page);
@@ -839,7 +839,7 @@ test('selecting another companion clears an incompatible experiment and saves th
 
 test('keepsake selection preserves the experiment without granting its specialization', async ({page}) => {
   await scenario(page, 'record-journey');
-  await page.getByRole('button', {name:'이 빌드로 다음 판 준비'}).click();
+  await page.getByRole('button', {name:'다음 판에 써 보기'}).click();
   await page.locator('.camp-tabs [data-camp-section="journal"]').click();
   await page.locator('.journey-board summary').click();
   await page.locator('.camp-tabs [data-camp-section="prepare"]').click();
@@ -853,7 +853,7 @@ test('keepsake selection preserves the experiment without granting its specializ
 test('a failed save keeps the experiment usable in memory and reports its limit', async ({page}) => {
   await page.addInitScript(() => {Storage.prototype.setItem = () => {throw new Error('quota');};});
   await reload(page); await scenario(page, 'record-experiment');
-  await page.getByRole('button', {name:'이 빌드로 다음 판 준비'}).click();
+  await page.getByRole('button', {name:'다음 판에 써 보기'}).click();
   await expect(page.locator('.storage-note')).toHaveCount(1);
   await expect(page.locator('.storage-note')).toContainText('기록을 저장하지 못했어요');
   await page.locator('.camp-tabs [data-camp-section="journal"]').click();
@@ -1374,7 +1374,7 @@ for (const [weapon, first, second] of [['sword','sweep','duelist'],['ember','wil
     await page.screenshot({path:`output/playwright/survivor/branch-${weapon}.png`});
     await page.locator(`[data-upgrade="${second}"]`).click();
     expect((await snapshot(page)).ranks[second]).toBe(1);expect((await snapshot(page)).ranks[first]).toBe(0);
-    await page.keyboard.press('Escape');await expect(page.locator('.build-summary')).toContainText('이번 판의 전문화');
+    await page.keyboard.press('Escape');await expect(page.locator('.build-summary')).toContainText('이번 판의 전투법');
     await expect(page.locator('.build-summary')).not.toContainText('무기 3단계부터');
     await expect(page.locator('.build-summary')).toContainText({duelist:'재사용 +0.12초',detonation:'발사 간격 1.25초',horizon:'회전 반경 +48'}[second]);
   });
@@ -1384,14 +1384,14 @@ for (const [weapon, branch, evolution] of [['sword','duelist','dawn'],['ember','
   test(`weapon identity ${weapon} shows a chosen fork, its actual evolution combination and fresh retry`, async ({page}) => {
     await page.setViewportSize(weapon === 'sword' ? {width:1280,height:720} : weapon === 'ember' ? {width:320,height:640} : {width:740,height:360});
     await scenario(page, `branch-${weapon}`);
-    await expect(page.locator('.upgrade-commitment')).toContainText('한 갈래');
-    await expect(page.locator('.upgrade-commitment')).toContainText('진화 후에도 유지');
+    await expect(page.locator('.upgrade-commitment')).toContainText('하나만');
+    await expect(page.locator('.upgrade-commitment')).toContainText('진화한 뒤에도 유지');
     await page.locator(`[data-upgrade="${branch}"]`).click();
     const slot = page.locator(`[data-weapon="${weapon}"]`);
     await expect(slot).toHaveAttribute('data-weapon-art', branch);
     await expect(slot).toHaveClass(/is-specialized/);
     await expect(slot.locator('.collection-illustration')).toHaveCount(1);
-    await expect(slot.locator('.weapon-state')).toHaveText('전문화');
+    await expect(slot.locator('.weapon-state')).toHaveText('전투법');
     await expect(slot).toHaveAttribute('aria-label', new RegExp({duelist:'일점 검법',wildfire:'번지는 불꽃',horizon:'별자리 궤도'}[branch]));
     const bounds = await slot.boundingBox(), viewport = page.viewportSize();
     expect(bounds.x).toBeGreaterThanOrEqual(0); expect(bounds.x+bounds.width).toBeLessThanOrEqual(viewport.width);
@@ -1469,7 +1469,7 @@ test('evolved attacks keep distinct flame cores and ornaments without simulation
 });
 test('altar completes through real time, rewards once, and relic choice resumes input',async({page})=>{
   await scenario(page,'event-altar');await expect(page.locator('#encounter-hud')).toContainText('봉인 제단');
-  await page.getByRole('button',{name:'보상 후보 살펴보기'}).click();
+  await page.getByRole('button',{name:'보상 보기'}).click();
   const promised=(await snapshot(page)).encounters[0].rewards;
   await expect(page.locator('[data-preview-relic]')).toHaveCount(3);
   await page.getByRole('button',{name:'전장으로 돌아가기'}).click();
@@ -1820,7 +1820,7 @@ for (const viewport of [{width:1280,height:720},{width:320,height:740},{width:74
 for(const viewport of [{width:1280,height:720},{width:320,height:568},{width:740,height:360}]) {
  test(`reward preview freezes the objective, fits and resumes without a grant at ${viewport.width}`,async({page})=>{
   await page.setViewportSize(viewport);await scenario(page,'event-altar');
-  await page.getByRole('button',{name:'보상 후보 살펴보기'}).click();
+  await page.getByRole('button',{name:'보상 보기'}).click();
   await expect(page.getByRole('heading',{name:'봉인 제단의 보상'})).toBeVisible();
   await expect(page.locator('[data-preview-relic]')).toHaveCount(3);
   await expect(page.locator('.relic-context.is-future')).toContainText('무기 필요');
@@ -1833,7 +1833,7 @@ for(const viewport of [{width:1280,height:720},{width:320,height:568},{width:740
   await page.screenshot({path:`output/playwright/survivor/reward-preview-${viewport.width}.png`});
   await page.getByRole('button',{name:'전장으로 돌아가기'}).click();
   await expect.poll(async()=>(await snapshot(page)).time).toBeGreaterThan(before.time);
-  await page.getByRole('button',{name:'보상 후보 살펴보기'}).click();
+  await page.getByRole('button',{name:'보상 보기'}).click();
   expect((await snapshot(page)).encounters[0].rewards).toEqual(before.encounters[0].rewards);
   await page.keyboard.press('Escape');expect((await snapshot(page)).phase).toBe('playing');
  });
@@ -2155,7 +2155,7 @@ for (const viewport of [{width:1280,height:720},{width:390,height:844},{width:32
     await page.locator('#resume-game').click();
     await expect.poll(async()=>(await snapshot(page)).time).toBeGreaterThan(before.time);
     await reload(page);
-    expect((await snapshot(page)).preferences).toEqual({motion:'reduced',damageNumbers:false});
+    expect((await snapshot(page)).preferences).toEqual({motion:'reduced',damageNumbers:false,music:6,effects:10});
     expect((await snapshot(page)).profile).toEqual(before.profile);
   });
 }
@@ -2400,7 +2400,7 @@ for (const viewport of [{width:1280,height:720},{width:320,height:568},{width:74
   const before=await snapshot(page), reward=page.locator('[data-result-entry="branch:horizon"]');
   expect(before.characterId).toBe('ember');
   await expect(page.locator('.result-next-step h3')).toHaveText('별자리 궤도');
-  await expect(page.locator('.reward-use')).toHaveText('룬 수호자에게 전승할 수 있어요.');
+  await expect(page.locator('.reward-use')).toHaveText('룬 수호자의 출발 전투법이 돼요.');
   await expect(page.locator('.earned-rewards')).toHaveCount(0);
   await expect(reward).toHaveCount(1);
   expect(await page.evaluate(()=>({x:document.documentElement.scrollWidth-innerWidth,y:document.documentElement.scrollHeight-innerHeight}))).toEqual({x:0,y:0});
@@ -2453,8 +2453,8 @@ for (const viewport of [{width:1280,height:720},{width:390,height:844},{width:74
     await reload(page);
     await expect(page.locator('.camp-mission')).toContainText('도감 추천');
     await page.locator('.camp-mission').click();
-    await expect(page.locator('.codex-target')).toContainText('수호 결계 전승을 풀고');
-    await expect(page.locator('[data-codex-goal]')).toHaveText('전승 풀고 목표 지정');
+    await expect(page.locator('.codex-target')).toContainText('수호 결계 전투법을 풀고');
+    await expect(page.locator('[data-codex-goal]')).toHaveText('전투법 풀고 목표 지정');
     expect((await snapshot(page)).inheritance).toBe('bulwark');
     await page.locator('[data-codex-goal]').focus(); await page.keyboard.press('Enter');
     await expect(page.locator('.codex-target')).toContainText('이번 판 목표 · 추적 중');
@@ -2956,3 +2956,79 @@ for(const viewport of [{width:1280,height:720},{width:390,height:844},{width:740
   expect(await page.evaluate(()=>({x:document.documentElement.scrollWidth-innerWidth,y:document.documentElement.scrollHeight-innerHeight}))).toEqual({x:0,y:0});
  });
 }
+
+test('letter controls work while the keyboard is in Korean input mode',async({page})=>{
+  await page.getByRole('button',{name:'숲에 들어가기'}).click();
+  await expect.poll(async()=>(await snapshot(page)).phase).toBe('playing');
+  const from=(await snapshot(page)).player.x;
+  await page.evaluate(()=>document.body.dispatchEvent(new KeyboardEvent('keydown',{key:'ㅇ',code:'KeyD',bubbles:true})));
+  await expect.poll(async()=>(await snapshot(page)).player.x).toBeGreaterThan(from+20);
+  await page.evaluate(()=>{document.body.dispatchEvent(new KeyboardEvent('keyup',{key:'ㅇ',code:'KeyD',bubbles:true}));document.body.dispatchEvent(new KeyboardEvent('keydown',{key:'Process',code:'KeyP',bubbles:true}));});
+  await expect.poll(async()=>(await snapshot(page)).phase).toBe('paused');
+});
+
+test('arrow keys move between growth cards in reading order',async({page})=>{
+  await scenario(page,'recovery-choice');
+  const cards=page.locator('#panel [data-upgrade]');await expect(cards.first()).toBeVisible();
+  await cards.nth(0).focus();
+  const [a,b]=[await cards.nth(0).boundingBox(),await cards.nth(1).boundingBox()],step=b.y>a.y+a.height/2?['ArrowDown','ArrowUp']:['ArrowRight','ArrowLeft'];
+  await page.keyboard.press(step[0]);await expect(cards.nth(1)).toBeFocused();
+  await page.keyboard.press(step[1]);await expect(cards.nth(0)).toBeFocused();
+  expect((await snapshot(page)).phase).toBe('upgrade');
+});
+
+test('music and effects keep separate levels across a reload',async({page})=>{
+  await page.locator('[data-app-settings]').click();
+  const music=page.locator('[data-preference="music"]'),effects=page.locator('[data-preference="effects"]');
+  await expect(music).toHaveValue('6');await expect(effects).toHaveValue('10');
+  await music.focus();for(let i=0;i<6;i++)await page.keyboard.press('ArrowLeft');
+  await effects.focus();await page.keyboard.press('ArrowLeft');
+  await expect(music).toHaveAttribute('aria-valuetext','0%');
+  expect((await snapshot(page)).preferences).toMatchObject({music:0,effects:9});
+  await reload(page);expect((await snapshot(page)).preferences).toMatchObject({music:0,effects:9});
+});
+
+test('a controller departs, moves, breaks through and pauses',async({page})=>{
+  await page.addInitScript(()=>{
+    const pad={connected:true,mapping:'standard',index:0,axes:[0,0,0,0],buttons:Array.from({length:17},()=>({pressed:false,value:0}))};
+    window.__pad=pad;navigator.getGamepads=()=>[pad];
+  });
+  await reload(page);
+  const press=async index=>{await page.evaluate(i=>{window.__pad.buttons[i].pressed=true;},index);await page.waitForTimeout(80);await page.evaluate(i=>{window.__pad.buttons[i].pressed=false;},index);await page.waitForTimeout(80);};
+  await page.locator('#start-game').focus();await page.waitForTimeout(500);await press(0);
+  await expect.poll(async()=>(await snapshot(page)).phase).toBe('playing');
+  const from=await snapshot(page);
+  await page.evaluate(()=>{window.__pad.axes=[1,0,0,0];});
+  await expect.poll(async()=>(await snapshot(page)).player.x).toBeGreaterThan(from.player.x+20);
+  await press(0);await expect.poll(async()=>(await snapshot(page)).burst.uses).toBe(from.burst.uses+1);
+  await expect(page.locator('body')).toHaveAttribute('data-input','pad');
+  await page.evaluate(()=>{window.__pad.axes=[0,0,0,0];});await press(9);
+  await expect.poll(async()=>(await snapshot(page)).phase).toBe('paused');
+  await page.locator('[data-pause-tab="settings"]').click();
+  await page.locator('[data-preference="music"]').focus();
+  await page.evaluate(()=>{window.__pad.axes=[-1,0,0,0];});await page.waitForTimeout(120);await page.evaluate(()=>{window.__pad.axes=[0,0,0,0];});
+  await expect.poll(async()=>(await snapshot(page)).preferences.music).toBe(5);
+  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('ash-preferences-v1')).music)).toBe(5);
+  await press(9);await expect.poll(async()=>(await snapshot(page)).phase).toBe('playing');
+});
+
+test('news of the sovereign holds its place, and a tip that lands on it follows',async({page})=>{
+  await page.addInitScript(()=>{
+    const shown=window.__shown=[];
+    document.addEventListener('DOMContentLoaded',()=>new MutationObserver(()=>{const text=document.querySelector('#notice').textContent;if(text&&shown.at(-1)?.text!==text)shown.push({text,at:performance.now()});}).observe(document.querySelector('#notice'),{childList:true,characterData:true,subtree:true}));
+  });
+  await reload(page);await scenario(page,'sovereign-arrival');
+  const seen=()=>page.evaluate(()=>window.__shown);
+  await expect.poll(async()=>{const list=await seen(),i=list.findIndex(n=>n.text.includes('재의 군주 출현'));return i>=0&&list.length>i+1;},{timeout:12_000}).toBe(true);
+  const list=await seen(),i=list.findIndex(n=>n.text.includes('재의 군주 출현'));
+  expect(list[i+1].at-list[i].at).toBeGreaterThan(1300);
+});
+
+test('a direction held from the fight does not move the choice when growth opens',async({page})=>{
+  await scenario(page,'recovery-choice');
+  const cards=page.locator('#panel [data-upgrade]');await expect(cards.first()).toBeVisible();await cards.nth(0).focus();
+  // The key went down before this screen opened: only its repeats arrive here.
+  await page.evaluate(()=>{for(let i=0;i<4;i++)document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',code:'ArrowRight',repeat:true,bubbles:true,cancelable:true}));});
+  await expect(cards.nth(0)).toBeFocused();
+  await page.keyboard.press('ArrowRight');await expect(cards.nth(1)).toBeFocused();
+});

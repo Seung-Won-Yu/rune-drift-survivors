@@ -44,7 +44,7 @@ test('goal guidance distinguishes preparation, offers, completion and an unavail
   assert.equal(goalGuidance(game).state,'changed');assert.equal(goalGuidance(game).ready,false);
   assert.doesNotMatch(goalGuidanceMarkup(game),/recipe-parts/);
   game.ranks.duelist=0;game.ranks.sweep=1;
-  assert.equal(goalGuidance(game).state,'complete');assert.match(goalGuidance(game).detail,/여정을 마치면/);
+  assert.equal(goalGuidance(game).state,'complete');assert.match(goalGuidance(game).detail,/한 판을 마치면/);
   game.goal='evolution:comet';game.ranks.ember=3;game.ranks.fleet=1;game.eliteKills=1;
   assert.equal(goalGuidance(game).label,'준비 완료');assert.match(goalGuidance(game).detail,/다음 성장/);
   game.phase='upgrade';game.choices=['comet'];assert.equal(goalGuidance(game).label,'지금 선택 가능');
@@ -209,15 +209,20 @@ test('departure mission follows explicit goals, companion unlocks and earned rew
 test('display preferences are isolated from progress and tolerate unavailable storage', () => {
   const values=new Map([['ash-profile-v1','saved-progress']]);
   const storage={getItem:key=>values.get(key),setItem:(key,value)=>values.set(key,value)};
-  assert.deepEqual(loadPreferences(storage),{motion:'system',damageNumbers:true});
-  assert.equal(savePreferences(storage,{motion:'reduced',damageNumbers:false}),true);
-  assert.deepEqual(loadPreferences(storage),{motion:'reduced',damageNumbers:false});
+  assert.deepEqual(loadPreferences(storage),{motion:'system',damageNumbers:true,music:6,effects:10});
+  assert.equal(savePreferences(storage,{motion:'reduced',damageNumbers:false,music:0,effects:3}),true);
+  assert.deepEqual(loadPreferences(storage),{motion:'reduced',damageNumbers:false,music:0,effects:3});
+  // A save from before the volume sliders keeps its choices and gains the usual levels.
+  values.set(PREFERENCES_KEY,'{"motion":"reduced","damageNumbers":false}');
+  assert.deepEqual(loadPreferences(storage),{motion:'reduced',damageNumbers:false,music:6,effects:10});
+  values.set(PREFERENCES_KEY,'{"music":99,"effects":"loud"}');
+  assert.deepEqual(loadPreferences(storage),{motion:'system',damageNumbers:true,music:6,effects:10});
   assert.equal(values.get('ash-profile-v1'),'saved-progress');
   values.set(PREFERENCES_KEY,'{broken');
-  assert.deepEqual(loadPreferences(storage),{motion:'system',damageNumbers:true});
+  assert.deepEqual(loadPreferences(storage),{motion:'system',damageNumbers:true,music:6,effects:10});
   const blocked={getItem(){throw Error('denied');},setItem(){throw Error('denied');}};
   assert.equal(savePreferences(blocked,{motion:'reduced'}),false);
-  assert.deepEqual(loadPreferences(blocked),{motion:'system',damageNumbers:true});
+  assert.deepEqual(loadPreferences(blocked),{motion:'system',damageNumbers:true,music:6,effects:10});
   assert.equal(reduceMotion({motion:'system'},true),true);
   assert.equal(reduceMotion({motion:'system'},false),false);
   assert.equal(reduceMotion({motion:'reduced'},false),true);
@@ -289,7 +294,7 @@ test('earned companion and discovery links resolve to the correct codex group', 
   for (const outcome of ['victory','survived','defeat']) {
     game.outcome=outcome;
     assert.equal(resultTakeaway(game,profile,{discoveries:{relics:['fang']}}).feature.label,
-      outcome==='defeat'?'쓰러져도 이 발견은 남아요':'이번 여정의 발견을 도감에 새겼어요');
+      outcome==='defeat'?'쓰러져도 이 발견은 남아요':'이번 발견을 도감에 남겼어요');
   }
 });
 
@@ -309,7 +314,7 @@ test('result rewards have one destination each and identify the secondary branch
   const before=JSON.stringify([game,profile,rewards]);
   const result=resultTakeaway(game,profile,rewards);
   assert.equal(result.feature.id,'branch:horizon');
-  assert.match(result.feature.note,/룬 수호자에게 전승/);
+  assert.match(result.feature.note,/룬 수호자의 출발 전투법/);
   assert.deepEqual(result.remaining.map(item=>item.id),['evolution:lunar','relic:bell']);
   const html=resultOverview(game,profile,rewards);
   for(const id of ['branch:horizon','evolution:lunar','relic:bell']) assert.equal(html.split(`data-result-entry="${id}"`).length-1,1);
