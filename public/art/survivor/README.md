@@ -10,6 +10,8 @@ The game loads nine battle images: `forest-ground-v1`, `forest-props-v1`, `mushr
 
 The six PNG atlases named below (`hero-ash`, `hero-ember`, `hero-grove`, `player`, `enemies`, `ash-sovereign`) were the sources for those cuts. Nothing loads them any more, so they were removed from the tree on 2026-12-24, together with about 8.5 MB of every deployment. To cut from them again, restore one from history: `git checkout 5a2aed9 -- public/art/survivor/hero-ash.png`.
 
+Two earlier lobby paintings, `forest-camp-v1.webp` and `forest-sanctuary-v2.webp`, were removed the same way on 2026-12-24 (about 540 KB). Restore one with `git checkout e1c9b21 -- public/art/survivor/forest-camp-v1.webp`. Their prompts stay, because the props and the ground come from the same work.
+
 ## Sources and history
 
 The character sheets are generated four-pose production assets for the current chapter, not a full frame-by-frame animation pack. The environment and interface art are documented below.
@@ -29,9 +31,9 @@ Animation limitations: four poses per action, horizontal mirroring rather than f
 The October 6 readability pass keeps these original PNG bytes. At runtime, each companion crop is cached at 3× world resolution. Its last solid alpha row anchors the foot to the world position, and a cached dark/cream edge separates it from crowds. Travel-synced gait and enemy anticipation are Canvas transforms of the existing poses, not additional authored animation frames. Reduced motion disables those transforms. [Implementation and visual checks](../../../docs/design/survivor-restart/21-COMBAT-READABILITY-MOTION.md).
 
 
-The October 7 presentation pass adds `forest-camp-v1.webp`: a generated 1536 × 1024 forest camp illustration, encoded at WebP quality 90 without changing the composition or resolution (203,986 bytes). It appears only in departure preparation, with text and the existing companion sprite layered separately. [Exact prompt and provenance](./CAMP-PROMPT.md).
+The October 7 presentation pass added `forest-camp-v1.webp` (since removed): a generated 1536 × 1024 forest camp illustration, encoded at WebP quality 90 without changing the composition or resolution (203,986 bytes). It appeared only in departure preparation, with text and the existing companion sprite layered separately. [Exact prompt and provenance](./CAMP-PROMPT.md).
 
-The illustrated sanctuary pass added `forest-sanctuary-v2.webp` (335,312 bytes), the active painted combat ground `forest-ground-v1.webp` (239,638 bytes), a chapter crest, and four distinct non-weapon growth illustrations. The older lobby images remain as historical source material. [Prompts, source IDs and encoding](./SANCTUARY-PROMPT.md).
+The illustrated sanctuary pass added `forest-sanctuary-v2.webp` (335,312 bytes, since removed), the active painted combat ground `forest-ground-v1.webp` (239,638 bytes), a chapter crest, and four distinct non-weapon growth illustrations. The older lobby images are kept in the repository history. [Prompts, source IDs and encoding](./SANCTUARY-PROMPT.md).
 
 The active outpost lobby now uses `forest-outpost-v1.webp`: a 1672 × 941 night illustration, encoded at WebP quality 87 without changing composition or dimensions (289,656 bytes). The real HTML interface and selected companion remain separate layers. [Complete built-in generation prompt and provenance](./OUTPOST-PROMPT.md). Korean interface type is self-hosted with its [font license and rebuild instructions](../../fonts/README.md).
 
