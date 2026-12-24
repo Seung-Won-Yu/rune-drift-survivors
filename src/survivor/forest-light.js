@@ -14,8 +14,12 @@ export function nightSky(game, ended = 0) {
     const a = SKY[i - 1], b = SKY[i], t = Math.max(0, (game.time - a[0]) / (b[0] - a[0]));
     row = a.map((v, k) => v + (b[k] - v) * t); break;
   }
+  const tint = game.night?.sky ?? [1, 1, 1];
   const dawn = ['victory', 'survived'].includes(game.outcome) ? Math.min(1, ended / 1.1) : 0;
-  return [1, 2, 3].map(k => Math.round(row[k] + (DAWN[k - 1] - row[k]) * dawn));
+  return [1, 2, 3].map(k => {
+    const moon = Math.min(255, row[k] * tint[k - 1]);
+    return Math.round(moon + (DAWN[k - 1] - moon) * dawn);
+  });
 }
 const REDUCTION = 4;
 function lamp(tone, core = .34) {

@@ -3074,3 +3074,31 @@ test('a direction held from the fight does not move the choice when growth opens
   await expect(cards.nth(0)).toBeFocused();
   await page.keyboard.press('ArrowRight');await expect(cards.nth(1)).toBeFocused();
 });
+
+const NIGHTS={hunt:'사냥개의 밤',spore:'포자의 밤',giant:'거인의 밤',moon:'달밤'};
+for(const viewport of [{width:1440,height:900},{width:1280,height:720},{width:900,height:700},{width:390,height:844},{width:320,height:568},{width:740,height:360}]){
+  test(`tonight's forest is written clear of everything else in camp at ${viewport.width}×${viewport.height}`,async({page})=>{
+    await page.setViewportSize(viewport);
+    await expect(page.locator('.camp-night')).toHaveCount(0);
+    await page.evaluate(()=>localStorage.setItem('ash-profile-v1',JSON.stringify({version:1,runs:3,bestTime:120,totalKills:400})));await reload(page);
+    const note=page.locator('.camp-night');await expect(note).toContainText(NIGHTS.giant);await expect(note).toBeInViewport({ratio:1});
+    const crossed=await page.evaluate(()=>{const n=document.querySelector('.camp-night').getBoundingClientRect();return ['.camp-stage-caption','.companion-roster','.camp-controls','.camp-departure','.camp-stage-note'].filter(s=>{const e=document.querySelector(s);if(!e||!e.offsetParent)return false;const r=e.getBoundingClientRect();return r.left<n.right-1&&r.right>n.left+1&&r.top<n.bottom-1&&r.bottom>n.top+1;});});
+    expect(crossed).toEqual([]);
+  });
+}
+test('a companion change keeps tonight, and leaving meets the night that was promised',async({page})=>{
+  await page.evaluate(()=>localStorage.setItem('ash-profile-v1',JSON.stringify({version:1,runs:2,bestTime:120,totalKills:400})));await reload(page);
+  await expect(page.locator('.camp-night strong')).toHaveText(NIGHTS.spore);
+  await page.locator('[data-character="ember"]').click();await expect(page.locator('.camp-night strong')).toHaveText(NIGHTS.spore);
+  await page.locator('#start-game').click();
+  await expect(page.locator('#notice')).toContainText(NIGHTS.spore);
+  expect((await snapshot(page)).night).toBe('spore');
+});
+test('finishing a run names the next night and going again enters it',async({page})=>{
+  await page.evaluate(()=>localStorage.setItem('ash-profile-v1',JSON.stringify({version:1,runs:1,wins:1,nightWins:['hunt'],bestTime:120,totalKills:400})));await reload(page);
+  await scenario(page,'record-experiment');
+  await expect.poll(async()=>(await snapshot(page)).profile.runs).toBe(2);expect((await snapshot(page)).profile.nightWins).toContain('hunt');
+  await expect(page.locator('.result-heading')).toContainText(`${NIGHTS.spore}이 기다려요`);
+  await page.locator('#restart-game').click();
+  await expect.poll(async()=>(await snapshot(page)).night).toBe('spore');
+});

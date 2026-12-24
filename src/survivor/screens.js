@@ -1,6 +1,7 @@
 // Markup for every pause in the fight. Each function reads a run and returns the
 // panel's HTML; main.js puts it on screen and wires the buttons.
 import { getCharacter } from './characters.js';
+import { NIGHTS, nightFor } from './nights.js';
 import { portrait, resultDetails, formatTime, buildSummary, encounterRewardPreview } from './camp.js';
 import { collectionArt } from './collection-art.js';
 import { icon } from './icons.js';
@@ -62,9 +63,10 @@ export function pauseScreen(game, { section: pauseSection, preferences, sound })
 }
 export function resultScreen(game, profile, { rewards, storageWarning }) {
   const win = game.outcome === 'victory', survived = game.outcome === 'survived';
+  const nextNight = NIGHTS[nightFor(profile)];
   return `<div class="result-body" tabindex="0" aria-label="이번 판의 결과" data-outcome="${game.outcome}"><section class="result-summary" aria-label="결과 요약"><img class="result-hero" src="${import.meta.env.BASE_URL}art/survivor/portrait-${game.characterId}-v1.webp" width="1024" height="1536" alt="" decoding="async">
     <div class="result-caption"><p class="result-outcome">${win ? '군주 격파' : survived ? '생존 완료' : '이번 판 끝'} · ${getCharacter(game.characterId).name}</p>
-    <header class="result-heading"><h1 id="panel-title">${win ? '재의 군주를 쓰러뜨렸어요' : survived ? '끝까지 살아 돌아왔어요' : '잠시 쓰러졌을 뿐이에요'}</h1><p class="panel-lead">${win ? '숲에 다시 아침이 와요.' : survived ? '다음에는 남은 군주를 쓰러뜨려 보세요.' : '이번에 찾은 것은 모두 남아 있어요.'}</p></header>
+    <header class="result-heading"><h1 id="panel-title">${win ? '재의 군주를 쓰러뜨렸어요' : survived ? '끝까지 살아 돌아왔어요' : '잠시 쓰러졌을 뿐이에요'}</h1><p class="panel-lead">${win ? '숲에 다시 아침이 와요.' : survived ? '다음에는 남은 군주를 쓰러뜨려 보세요.' : '이번에 찾은 것은 모두 남아 있어요.'}${nextNight ? ` ${nextNight.name}이 기다려요.` : ''}</p></header>
     <div class="result-stats"><div><small>생존 시간</small><strong>${formatTime(game.time)}</strong></div><div><small>처치${rewards.record ? ' <b>새 기록</b>' : ''}</small><strong>${game.kills.toLocaleString('ko-KR')}</strong></div><div><small>도달 레벨</small><strong>${game.level}</strong></div></div></div>
     </section><section class="result-ledger" aria-label="발견과 기록">${resultDetails(game, profile, rewards.unlocked, storageWarning, rewards.challenges, rewards.discoveries, rewards.mastery)}<p class="result-best">${rewards.record ? '새로운 처치 기록! · ' : ''}최고 기록 ${profile.bestKills.toLocaleString('ko-KR')} 처치</p></section>
   </div><div class="panel-actions"><button id="restart-game" class="primary" title="현재 선택한 동료와 출발 준비로 다시 시작">다시 숲으로 <span aria-hidden="true">→</span></button><button id="camp-game" class="secondary">출발 준비</button></div>`;

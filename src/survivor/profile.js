@@ -1,6 +1,7 @@
 import { SPECIALIZATIONS, RELICS } from './expansion.js';
 import { canEquipKeepsake, completedChallenges, KEEPSAKES } from './journey.js';
 import { CHARACTERS, getCharacter, isUnlocked } from './characters.js';
+import { validNight, nightIds } from './nights.js';
 import { validExperiment } from './experiments.js';
 import { primaryBranches, validInheritance, masteryProgress, canTakeVow, validGoal, goalFound } from './progression.js';
 export const PROFILE_KEY = 'ash-profile-v1';
@@ -34,6 +35,7 @@ export function createProfile() {
     discoveries: [],
     buildDiscoveries: [],
     relicDiscoveries: [],
+    nightWins: [],
     runIds: [],
     history: [],
     characters: Object.fromEntries(Object.keys(CHARACTERS).map(key => [key, emptyRecord()]))
@@ -47,6 +49,7 @@ export function normalizeProfile(input) {
   profile.discoveries = evolutions.filter(key => Array.isArray(input.discoveries) && input.discoveries.includes(key));
   profile.buildDiscoveries = Object.keys(SPECIALIZATIONS).filter(key => Array.isArray(input.buildDiscoveries) && input.buildDiscoveries.includes(key));
   profile.relicDiscoveries = Object.keys(RELICS).filter(key => Array.isArray(input.relicDiscoveries) && input.relicDiscoveries.includes(key));
+  profile.nightWins = nightIds.filter(id => Array.isArray(input.nightWins) && input.nightWins.includes(id));
   profile.keepsake = canEquipKeepsake(profile, input.keepsake) ? input.keepsake : 'none';
   profile.runIds = Array.isArray(input.runIds) ? [...new Set(input.runIds.filter(id => typeof id === 'string' && id.length < 100))].slice(-64) : [];
   for (const key of Object.keys(CHARACTERS)) {
@@ -153,6 +156,7 @@ export function recordRun(input, game) {
   profile.bestKills = Math.max(profile.bestKills, kills);
   profile.bestTime = Math.max(profile.bestTime, time);
   profile.wins += Number(win);
+  if (win) profile.nightWins = nightIds.filter(id => id === validNight(game.night?.id) || profile.nightWins.includes(id));
   if (game.encounters?.some(e => e.kind === 'altar' && e.state === 'completed')) profile.altarRuns++;
   const row = profile.characters[character];
   row.runs++;

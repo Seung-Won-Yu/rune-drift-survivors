@@ -1,7 +1,9 @@
 import { CHAMPION_HUNT, CHAMPION_SPORE } from './champions.js';
 export const huntRule = enemy => enemy.champion === 'fang' ? CHAMPION_HUNT : HOUND;
-export const sporeRule = spore => spore.royal ? CHAMPION_SPORE : SPORE;
 export const SPORE = { radius: 32, windup: .7, active: 1.6, damage: 6, limit: 4, interval: .6 };
+// On the night of spores the ground stays closed longer; the warning is unchanged.
+export const LASTING_SPORE = { ...SPORE, active: 2.8 };
+export const sporeRule = spore => spore.royal ? CHAMPION_SPORE : spore.lasting ? LASTING_SPORE : SPORE;
 export const HOUND = { windup: .8, duration: .4, recovery: .65, cooldown: 4.6, length: 150, width: 30, damage: 12, limit: 2 };
 export const GIANT = { radius: 62, windup: 1.15, recovery: .85, cooldown: 5.4, damage: 18 };
 export const WAVES = [
@@ -12,9 +14,9 @@ export const WAVES = [
   { until: 240, name: '거인의 행진', mushroom: .5, hound: .25 },
   { until: Infinity, name: '최후의 대결', mushroom: .7, hound: .25 }
 ];
-export const waveAt = time => WAVES.find(w => time < w.until) ?? WAVES.at(-1);
-export function enemyTypeAt(time, roll) {
-  const wave = waveAt(time);
+export const waveAt = (time, waves = WAVES) => waves.find(w => time < w.until) ?? waves.at(-1);
+export function enemyTypeAt(time, roll, waves) {
+  const wave = waveAt(time, waves);
   return roll < wave.mushroom ? 0 : roll < wave.mushroom + wave.hound ? 1 : 2;
 }
 export function teachEnemy(game, kind) {
@@ -23,10 +25,11 @@ export function teachEnemy(game, kind) {
   game.events.push(`learn-${kind}`);
 }
 export function leaveSpores(game, enemy) {
-  if (enemy.type !== 0 || enemy.boss || game.time < 18 || game.time < game.nextSpore || game.spores.length >= SPORE.limit) return;
+  const { limit, interval, lasting = false } = game.night.spores ?? SPORE;
+  if (enemy.type !== 0 || enemy.boss || game.time < 18 || game.time < game.nextSpore || game.spores.length >= limit) return;
   if (game.spores.some(s => Math.hypot(s.x-enemy.x,s.y-enemy.y) < SPORE.radius * 2 + 6)) return;
-  game.spores.push({ x: enemy.x, y: enemy.y, age: 0 });
-  game.nextSpore = game.time + SPORE.interval;
+  game.spores.push({ x: enemy.x, y: enemy.y, age: 0, ...(lasting ? { lasting } : {}) });
+  game.nextSpore = game.time + interval;
   teachEnemy(game, 'spore');
 }
 export function updateSpores(game, dt, hurt) {
@@ -47,7 +50,7 @@ export function updateHound(game, enemy, dt, hurt) {
   enemy.huntClock -= dt;
   if (!enemy.hunt && enemy.huntClock <= 0) {
     const d = Math.hypot(enemy.x-game.player.x,enemy.y-game.player.y);
-    if (d > 55 && d < 240 && activeThreats(game) < 3 && game.enemies.filter(e=>e.hp>0 && e.hunt).length < rule.limit) {
+    if (d > 55 && d < 240 && activeThreats(game) < 3 && game.enemies.filter(e=>e.hp>0 && e.hunt).length < Math.max(rule.limit, game.night.hunts)) {
       enemy.hunt = { x: enemy.x, y: enemy.y, angle: Math.atan2(game.player.y-enemy.y,game.player.x-enemy.x), age: 0, hit: false };
       enemy.knockX = enemy.knockY = 0;
       teachEnemy(game, 'hound');

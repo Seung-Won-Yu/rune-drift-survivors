@@ -1,4 +1,5 @@
-import { CHAMPIONS, updateChampionBloom } from './champions.js';
+import { updateChampionBloom } from './champions.js';
+import { createNight } from './nights.js';
 import { BLADE_END, bladeFollowups, bladeGrowth } from './blade-chain.js';
 import { emberHops, emberGrowth, continueEmber } from './ember-chain.js';
 import { ORBIT_IDENTITY, advanceOrbitShape, orbitOffset, orbitGrowth } from './orbit-shape.js';
@@ -16,7 +17,7 @@ import { healPlayer, updateField } from './field.js';
 import { EVOLUTION_BREATHER, spawnPlan } from './pacing.js';
 import { validExperiment } from './experiments.js';
 import { vowStats, validGoal, primaryBranches } from './progression.js';
-import { createSwarms, spawnOpening, updateSwarms, recordSwarmKill, MARCH_SPEED } from './swarms.js';
+import { createSwarms, spawnOpening, updateSwarms, recordSwarmKill } from './swarms.js';
 export const RUN_SECONDS = 300;
 export const LIMITS = {
   enemies: 160,
@@ -195,6 +196,7 @@ export function createGame(seed = 1, characterId = 'ash', keepsake = 'none', exp
     keepsake,
     signature: createSignature(),
     swarms: createSwarms(),
+    night: createNight(preparation.night, seededRandom(seed ^ 0x51ed)),
     weaponOfferCursor: 0,
     feedbackAt: {},
     combatImpact: null,
@@ -527,7 +529,7 @@ export function spawnEnemy(game, type = 0, elite = false, position) {
   return enemy;
 }
 export function spawnChampion(game, index) {
-  const rule = CHAMPIONS[index];
+  const rule = game.night.champions[index];
   if (!rule) return null;
   // Retry if all slots are already important enemies; never silently skip the minute encounter.
   if (game.enemies.length >= LIMITS.enemies) {
@@ -1105,7 +1107,7 @@ function updateSlam(game, enemy, dt, distance) {
   if (enemy.champion && enemy.champion !== 'root' || !enemy.elite && enemy.type !== 2) return false;
   const rule = enemy.elite ? SLAM : GIANT;
   enemy.attackClock -= dt;
-  if (!enemy.slam && enemy.attackClock <= 0 && distance < (enemy.elite ? 220 : 150) && (enemy.elite || activeThreats(game) < 3 && !game.enemies.some(e=>e.hp>0 && !e.elite && e.slam))) {
+  if (!enemy.slam && enemy.attackClock <= 0 && distance < (enemy.elite ? 220 : 150) && (enemy.elite || activeThreats(game) < 3 && game.enemies.filter(e=>e.hp>0 && !e.elite && e.slam).length < game.night.slams)) {
     if (!enemy.elite) teachEnemy(game, 'giant');
     enemy.slam = {
       x: game.player.x,
@@ -1200,7 +1202,7 @@ export function updateGame(game, dt, input = {
     game.spawnClock = interval;
     for (let i = 0; i < count; i++) {
       const roll = game.rng();
-      spawnEnemy(game, enemyTypeAt(game.time, roll));
+      spawnEnemy(game, enemyTypeAt(game.time, roll, game.night.waves));
     }
   }
   if (game.time >= game.nextElite && !game.bossSpawned && game.time >= game.championBreatherUntil && !game.enemies.some(e => e.champion && e.hp > 0)) {
@@ -1245,7 +1247,7 @@ export function updateGame(game, dt, input = {
       const fromX = e.x, fromY = e.y;
       if (e.march && game.time >= e.march.until) e.march = null;
       const direction = e.march ?? {x:dx/d,y:dy/d};
-      const travelSpeed = e.march ? MARCH_SPEED : e.speed;
+      const travelSpeed = e.march ? e.march.speed : e.speed;
       e.x += (direction.x * travelSpeed * danger * (e.slowUntil > game.time ? .7 : 1) + pushX + e.knockX) * dt;
       e.y += (direction.y * travelSpeed * danger * (e.slowUntil > game.time ? .7 : 1) + pushY + e.knockY) * dt;
       e.walk = (e.walk ?? 0) + Math.hypot(e.x - fromX, e.y - fromY);

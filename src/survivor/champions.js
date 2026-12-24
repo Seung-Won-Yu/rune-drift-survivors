@@ -26,6 +26,6 @@ export function championStatus(game) {
     const direction = ['→', '↘', '↓', '↙', '←', '↖', '↑', '↗'][(Math.round(angle / (Math.PI / 4)) + 8) % 8];
     return `${direction} ${active.name}`;
   }
-  const next = CHAMPIONS.find(c => c.at >= game.nextElite && c.at - game.time <= 10);
+  const next = game.night.champions.find(c => c.at >= game.nextElite && c.at - game.time <= 10);
   return next ? `${next.name} · ${Math.max(0, Math.ceil(next.at - game.time))}초` : null;
 }

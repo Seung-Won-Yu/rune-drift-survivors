@@ -8,14 +8,12 @@ export function encounterDeadline(game, event) {
 export const ENCOUNTERS = {
   altar: {
     name: '봉인 제단',
-    at: 45,
     radius: 85,
     duration: 10,
     color: '#a9ddc8'
   },
   chest: {
     name: '저주 상자',
-    at: 135,
     radius: 65,
     duration: 18,
     color: '#e6abd2'
@@ -102,8 +100,8 @@ function reward(game, event) {
   }
 }
 export function updateEncounters(game, dt) {
-  for (const [kind, meta] of Object.entries(ENCOUNTERS)) {
-    if (game.time >= meta.at && !game.encounters.some(event => event.kind === kind)) {
+  for (const kind of Object.keys(ENCOUNTERS)) {
+    if (game.time >= game.night.events[kind] && !game.encounters.some(event => event.kind === kind)) {
       game.encounters.push({
         kind,
         x: game.player.x + (kind === 'altar' ? 210 : -210),

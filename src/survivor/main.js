@@ -24,6 +24,7 @@ import { createGame, startGame, updateGame, chooseUpgrade, rerollUpgrades, pause
 import { loadArt, prepareArt, createRenderer } from './render.js';
 import { isUnlocked } from './characters.js';
 import { loadProfile, saveProfile, recordRun } from './profile.js';
+import { nightFor } from './nights.js';
 import { campScreen, CAMP_TITLES } from './camp.js';
 import { codexScreen, CODEX_GROUPS, codexEntries } from './codex.js';
 import { selectAudioEvents } from './audio.js';
@@ -56,7 +57,9 @@ let profile = loaded.profile,
 function persist() {
   if (loaded.canSave && !saveProfile(storage, profile)) storageWarning = '기록을 저장하지 못했어요. 이 창을 닫기 전까지 기록과 해금이 유지돼요.';
 }
-let game = createGame(Date.now(), profile.selected, profile.keepsake, profile.experiment, runPreparation(profile)),
+// Every departure carries the saved preparation and tonight's forest.
+const setOut = (runSeed, id = profile.selected) => createGame(runSeed, id, profile.keepsake, profile.experiment, { ...runPreparation(profile, id), night: nightFor(profile) });
+let game = setOut(Date.now()),
   renderer = null,
   lastPhase = null,
   phaseAt = 0,
@@ -121,9 +124,10 @@ function start() {
   resetInput();
   startGame(game);
   syncPhase();
+  if (profile.runs) hud.notice(`${game.night.name} · ${game.night.line}`);
 }
 function restart() {
-  game = createGame(++seed, game.characterId, profile.keepsake, profile.experiment, runPreparation(profile, game.characterId));
+  game = setOut(++seed, game.characterId);
   start();
   last = 0;
   accumulator = 0;
@@ -141,7 +145,7 @@ function camp(focusSelector) {
   rememberCamp();
   resultReturn = null;
   campView = 'prepare';
-  game = createGame(++seed, profile.selected, profile.keepsake, profile.experiment, runPreparation(profile));
+  game = setOut(++seed);
   lastPhase = null;
   syncPhase();
   if (focusSelector) focusCamp(focusSelector, true);
@@ -292,7 +296,7 @@ function selectGoal(id) {
   if (profile.goal?.startsWith('branch:') && primaryBranches(game.characterId).includes(profile.goal.slice(7))) profile.inheritances[game.characterId] = null;
   profile.experiment = null;
   persist();
-  game = createGame(++seed, profile.selected, profile.keepsake, null, runPreparation(profile));
+  game = setOut(++seed);
   lastPhase = null; syncPhase();
   $('panel').scrollTop = scroll;
   for (const [selector, top] of codexScroll) { const element = $('panel').querySelector(selector); if (element) element.scrollTop = top; }
@@ -643,7 +647,7 @@ function tick(now) {
     if (events.has('event-ready')) hud.notice('숲의 사건 발견 · 방향 안내를 따라가 보세요', true);else if (events.has('event-expired')) hud.notice('미완료 사건이 사라졌어요 · 다음 대결을 준비하세요');else if (events.has('curse')) hud.notice('저주 시작 · 18초 동안 살아남으세요', true);else if (events.has('recovery-ready')) hud.notice('숲의 열매가 열렸어요 · 가까이 가면 체력 +25');else if (events.has('boss-arrival')) hud.notice('재의 군주 출현 · 공격 예고를 보고 빈틈을 노리세요', true);else if (events.has('elite')) hud.notice(`${game.enemies.find(e => e.champion && e.hp > 0)?.name ?? '정예'} 출현 · ${CHAMPIONS.find(c => c.id === game.enemies.find(e => e.champion && e.hp > 0)?.champion)?.tip ?? '처치하면 체력 회복'}`, true);
     if (events.has('elite-break')) hud.notice('정예 격파 · 체력 +15 · 주변 경험치가 모여요');
     else if (events.has('swarm-cleared')) hud.notice('무리 돌파 · 경험치가 모여요 · 다음 전투를 준비하세요');
-    else if (events.has('swarm-arrival') && !events.has('elite') && !events.has('boss-arrival')) hud.notice(game.swarms.active?.marching ? '대열이 길을 가로막아요 · 틈으로 피하거나 공격으로 뚫으세요' : '무리가 몰려와요 · 빈 쪽으로 피하거나 한꺼번에 베어내세요');
+    else if (events.has('swarm-arrival') && !events.has('elite') && !events.has('boss-arrival')) hud.notice(game.night.arrival ?? (game.swarms.active?.marching ? '대열이 길을 가로막아요 · 틈으로 피하거나 공격으로 뚫으세요' : '무리가 몰려와요 · 빈 쪽으로 피하거나 한꺼번에 베어내세요'));
     if (events.has('learn-spore')) hud.notice('버섯의 포자 · 점선 원이 차오르면 밖으로 이동하세요');
     else if (events.has('learn-hound')) hud.notice('사냥개 준비 · 옆으로 피하거나 몸을 향해 돌파해 끊으세요');
     else if (events.has('learn-giant')) hud.notice('거인 준비 · 원 밖으로 피하거나 몸을 향해 돌파해 끊으세요');

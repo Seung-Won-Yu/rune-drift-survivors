@@ -467,6 +467,7 @@ export function describeRun({ game, profile, preferences, reduced, audio, storag
   damageTaken: {...game.damageTaken},
   keepsake: game.keepsake,
   vow: game.vow,
+  night: game.night.id,
   goal: game.goal,
   goalProgress: goalProgress(game),
   rerolls: game.rerolls,
