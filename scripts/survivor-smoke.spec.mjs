@@ -1249,7 +1249,8 @@ test('failed art loading offers a recoverable reload instead of broken play',asy
   await page.unroute('**/art/survivor/mushroom-v1.webp');
   await page.getByRole('button',{name:'다시 불러오기'}).click();
   await page.getByRole('button',{name:'숲에 들어가기'}).click();
-  expect((await snapshot(page)).phase).toBe('playing');
+  // Pressed before the art is back, the departure waits and then leaves by itself.
+  await expect.poll(async()=>(await snapshot(page)).phase,{timeout:15_000}).toBe('playing');
 });
 
 for (const heldImage of ['forest-ground-v1','hero-ash-motion-v1','hound-motion-v1','giant-motion-v1','hero-ember-motion-v1','hero-grove-motion-v1','ash-sovereign-motion-v1']) test(`departure waits for ${heldImage} without hiding the outpost`, async ({page}) => {
