@@ -114,5 +114,5 @@ test('won nights are remembered once, survive a reload and never disturb an olde
 test('createNight draws only from the generator it is given', () => {
   let calls = 0; const counted = seed => { const r = seededRandom(seed); return () => { calls++; return r(); }; };
   createNight(null, counted(1)); assert.equal(calls, 0);
-  createNight('hunt', counted(1)); assert.equal(calls, NIGHTS.hunt.swarms.length + 2);
+  createNight('hunt', counted(1)); assert.equal(calls, NIGHTS.hunt.swarms.length + 2 + 2, 'packs, two events and two lantern mushrooms');
 });

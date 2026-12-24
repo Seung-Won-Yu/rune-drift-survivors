@@ -20,7 +20,7 @@ test('hound commits to its warning line, hits once, and has a recovery window',(
  frames(g,44);assert.equal(e.x,-100);assert.equal(g.player.hp,100);
  frames(g,28);assert.equal(g.damageTaken.hunt,HOUND.damage);assert.equal(e.hunt.hit,true);
  const x=e.x;frames(g,15);assert.equal(e.x,x);assert.equal(g.damageTaken.hunt,HOUND.damage);
- frames(g,30);assert.equal(e.hunt,null);assert.ok(e.huntClock>0);
+ frames(g,Math.ceil(HOUND.recovery*60)-12);assert.equal(e.hunt,null);assert.ok(e.huntClock>0);
 });
 test('lateral escape avoids the fixed dash and slowing affects charge travel',()=>{
  const g=run(),e=spawnEnemy(g,1,false,{x:-100,y:0});e.huntClock=0;frames(g,1);frames(g,80,{x:0,y:1});assert.equal(g.damageTaken.hunt,0);assert.equal(e.hunt.angle,0);

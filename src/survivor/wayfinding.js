@@ -6,7 +6,8 @@ export const WAYS = {
   champion: { color: '#f3bd68' },
   altar: { color: '#93e2be', far: true },
   chest: { color: '#eaaefc', far: true },
-  fruit: { color: '#ffd29a' }
+  fruit: { color: '#ffd29a' },
+  wisp: { color: '#ffe08a' }
 };
 export function destinations(game) {
   const list = [], p = game.player;
@@ -14,6 +15,7 @@ export function destinations(game) {
     if (enemy.hp <= 0) continue;
     if (enemy.boss) list.push({ kind: 'sovereign', x: enemy.x, y: enemy.y - 40 });
     else if (enemy.elite) list.push({ kind: 'champion', x: enemy.x, y: enemy.y - 20 });
+    else if (enemy.wisp) list.push({ kind: 'wisp', x: enemy.x, y: enemy.y - 20 });
   }
   for (const event of game.encounters) if (['available', 'active'].includes(event.state)) list.push({ kind: event.kind, x: event.x, y: event.y - 16 });
   const fruit = p.hp / p.maxHp < .6 ? nearestRecovery(game) : null;
@@ -50,7 +52,8 @@ const GLYPHS = {
   champion(ink) { ink.moveTo(-7.5, -6); ink.quadraticCurveTo(-7, 0, -3, .5); ink.lineTo(0, 7); ink.lineTo(3, .5); ink.quadraticCurveTo(7, 0, 7.5, -6); ink.quadraticCurveTo(3, -4, 0, -3); ink.quadraticCurveTo(-3, -4, -7.5, -6); ink.closePath(); },
   altar(ink) { ink.moveTo(0, -8); ink.lineTo(5, 0); ink.lineTo(0, 8); ink.lineTo(-5, 0); ink.closePath(); },
   chest(ink) { ink.moveTo(-7, 5); ink.lineTo(-7, -2); ink.quadraticCurveTo(-6.5, -6, 0, -6); ink.quadraticCurveTo(6.5, -6, 7, -2); ink.lineTo(7, 5); ink.closePath(); },
-  fruit(ink) { ink.rect(-2, -6.5, 4, 13); ink.rect(-6.5, -2, 13, 4); }
+  fruit(ink) { ink.rect(-2, -6.5, 4, 13); ink.rect(-6.5, -2, 13, 4); },
+  wisp(ink) { ink.moveTo(-8, 0); ink.quadraticCurveTo(-7, -8, 0, -8); ink.quadraticCurveTo(7, -8, 8, 0); ink.closePath(); ink.rect(-2.5, 1.5, 5, 6); }
 };
 export function drawWays(ink, game, view, font, still) {
   for (const way of edgeWays(game, view)) {

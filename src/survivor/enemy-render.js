@@ -1,6 +1,7 @@
 import { GIANT, sporeRule, huntRule } from './enemies.js';
 import { BOSS, bossChargeLength } from './boss.js';
 import { SLAM } from './game.js';
+import { openLeft, OPENING } from './openings.js';
 
 function warningStroke(ctx, color, width = 2) {
   ctx.strokeStyle = '#15231fee'; ctx.lineWidth = width + 4; ctx.stroke();
@@ -11,6 +12,21 @@ function quietBoundary(ctx, color, width = 1.5) {
   ctx.strokeStyle = color; ctx.lineWidth = width; ctx.stroke();
 }
 
+// An opening is a gold ring that closes as the moment passes. Everything that
+// can be punished wears it, and nothing else on the field is drawn this way.
+// Mushrooms wear a thin one, so a felled pack never buries the giant behind it.
+export function drawOpening(ctx, enemy, time) {
+  const left = openLeft(enemy, time);
+  if (left <= 0) return;
+  const reach = enemy.radius + (enemy.boss ? 16 : 10), share = Math.min(1, left / (enemy.elite || enemy.boss ? 1.5 : OPENING.struck));
+  ctx.save(); ctx.translate(enemy.x, enemy.y + 1); ctx.scale(1, .6); ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.arc(0, 0, reach, -Math.PI / 2 - Math.PI * share, -Math.PI / 2 + Math.PI * share);
+  const small = enemy.type === 0 && !enemy.elite && !enemy.boss;
+  if (small) ctx.globalAlpha = .55;
+  else { ctx.strokeStyle = '#1a1206c0'; ctx.lineWidth = 7; ctx.stroke(); }
+  ctx.strokeStyle = '#ffd377'; ctx.lineWidth = small ? 1.75 : 3.5; ctx.stroke();
+  ctx.restore();
+}
 export function drawEnemyGround(ctx, game) {
   ctx.save();
   for (const s of game.spores) {
@@ -33,6 +49,10 @@ export function drawEnemyGround(ctx, game) {
       ctx.arc(enemy.slam.x, enemy.slam.y, rule.radius, 0, Math.PI * 2); ctx.fill();
     }
     const pattern = enemy.boss && enemy.pattern;
+    if (pattern?.kind === 'quake') for (const spot of pattern.spots) if (!spot.hit) {
+      ctx.fillStyle = `rgba(214, 122, 74, ${.1 + Math.min(1, pattern.age / spot.at) * .16})`; ctx.beginPath();
+      ctx.arc(spot.x, spot.y, BOSS.quakeRadius, 0, Math.PI * 2); ctx.fill();
+    }
     if (pattern?.kind === 'charge' && pattern.age < BOSS.windup) {
       ctx.save(); ctx.translate(pattern.x, pattern.y); ctx.rotate(pattern.angle);
       ctx.strokeStyle = '#cf70443b'; ctx.lineWidth = BOSS.chargeWidth; ctx.lineCap = 'round';
@@ -48,11 +68,15 @@ export function drawEnemyWarnings(ctx, game, reduced) {
     const hunt = huntRule(enemy);
     if (enemy.boss) {
       const pattern = enemy.pattern;
+      if (pattern?.kind === 'quake') for (const spot of pattern.spots) if (!spot.hit) {
+        const urgency = Math.max(0, Math.min(1, (pattern.age / spot.at - .65) / .35));
+        ctx.beginPath(); ctx.arc(spot.x, spot.y, BOSS.quakeRadius, 0, Math.PI * 2); quietBoundary(ctx, urgency ? '#ffc68f' : '#f0b48a', 2 + urgency * 1.5);
+      }
       if (enemy.entrance > 0) {
         ctx.beginPath(); ctx.arc(enemy.x, enemy.y, 55 + enemy.entrance / BOSS.entrance * 22, 0, Math.PI * 2);
         warningStroke(ctx, '#e9bd78', 3);
       }
-      if (!pattern || pattern.age >= BOSS.windup) continue;
+      if (!pattern || pattern.age >= BOSS.windup || pattern.kind === 'quake') continue;
       const progress = pattern.age / BOSS.windup;
       ctx.save(); ctx.translate(pattern.x, pattern.y); ctx.rotate(pattern.angle);
       if (pattern.kind === 'charge') {

@@ -4,7 +4,7 @@ export const CHAMPIONS = [
   { at: 120, id: 'fang', type: 1, name: '가시 송곳니', hp: 730, speed: 82, tip: '돌진선을 옆으로 피하고 빈틈을 노리세요' },
   { at: 180, id: 'bloom', type: 0, name: '포자 왕관', hp: 930, speed: 37, tip: '포자 꽃 사이의 빈 땅으로 이동하세요' }
 ];
-export const CHAMPION_HUNT = { windup: 1, duration: .48, recovery: 1, cooldown: 4, length: 225, width: 42, damage: 21, limit: 2 };
+export const CHAMPION_HUNT = { windup: 1, duration: .48, recovery: 1.5, cooldown: 3.6, length: 225, width: 42, damage: 21, limit: 2 };
 export const CHAMPION_SPORE = { radius: 44, windup: 1.1, active: 1.3, damage: 12 };
 export function updateChampionBloom(game, enemy, dt) {
   if (enemy.champion !== 'bloom') return false;

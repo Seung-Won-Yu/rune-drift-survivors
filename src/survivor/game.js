@@ -1,16 +1,18 @@
 import { updateChampionBloom } from './champions.js';
 import { createNight } from './nights.js';
+import { WISP, flee, updateWisps } from './wisps.js';
 import { BLADE_END, bladeFollowups, bladeGrowth } from './blade-chain.js';
 import { emberHops, emberGrowth, continueEmber } from './ember-chain.js';
 import { ORBIT_IDENTITY, advanceOrbitShape, orbitOffset, orbitGrowth } from './orbit-shape.js';
-import { BURST, createBurst, startBurst, advanceBurst, burstDistance } from './burst.js';
+import { BURST, createBurst, startBurst, advanceBurst, burstDistance, refundBurst } from './burst.js';
 import { createLandingCombo, queueLandingCombo, advanceLandingCombo, sweptOrbitHeads } from './landing-combo.js';
 import { createSignature, advanceSignature, chargeBlade, chargeRune, consumeSignature, canReleaseSignature, absorbDamage } from './signature.js';
 import { IMPACT_LIFE, ELITE_FINISH_LIFE, isEvolvedWeapon, recordPlayerImpact, recordBossDamage } from './impact.js';
-import { GIANT, enemyTypeAt, leaveSpores, updateSpores, updateHound, activeThreats, teachEnemy, interruptWindup } from './enemies.js';
+import { GIANT, enemyTypeAt, leaveSpores, sporeRule, updateSpores, updateHound, prowl, PROWL, activeThreats, teachEnemy, interruptWindup } from './enemies.js';
 import { updateEncounters, curseActive } from './encounters.js';
 import { SPECIALIZATIONS, SPECIALIZATION_RANK, SPECIALIZATION_LEVEL, specializationFor, specializationOffers, modifyBuildStats } from './expansion.js';
 import { BOSS, updateBoss, updateThorns } from './boss.js';
+import { OPENING, barkOf, blowDamage, openLeft } from './openings.js';
 import { getCharacter } from './characters.js';
 import { keepsakeStats, keepsakeXpMultiplier, KEEPSAKES } from './journey.js';
 import { healPlayer, updateField } from './field.js';
@@ -60,8 +62,8 @@ export function nextEvolution(game) {
 export const SLAM = {
   radius: 76,
   windup: .95,
-  recovery: .65,
-  cooldown: 3.8,
+  recovery: 1.4,
+  cooldown: 3.2,
   damage: 24
 };
 export const UPGRADE_META = {
@@ -196,6 +198,7 @@ export function createGame(seed = 1, characterId = 'ash', keepsake = 'none', exp
     keepsake,
     signature: createSignature(),
     swarms: createSwarms(),
+    nextWisp: 0,
     night: createNight(preparation.night, seededRandom(seed ^ 0x51ed)),
     weaponOfferCursor: 0,
     feedbackAt: {},
@@ -205,6 +208,7 @@ export function createGame(seed = 1, characterId = 'ash', keepsake = 'none', exp
     spores: [],
     nextSpore: 0,
     enemyLessons: [],
+    lessonAt: -10,
     encounters: [],
     relicChoices: [],
     rewardFrom: null,
@@ -281,8 +285,11 @@ export function createGame(seed = 1, characterId = 'ash', keepsake = 'none', exp
       spore: 0,
       slam: 0,
       charge: 0,
-      thorns: 0
+      thorns: 0,
+      quake: 0
     },
+    // Kills the forest made for us, and the most from a single baited attack.
+    lured: { kills: 0, best: 0, open: 0 },
     lastHurt: null,
     swordClock: 0.2,
     emberClock: 0.8,
@@ -297,6 +304,7 @@ export function createGame(seed = 1, characterId = 'ash', keepsake = 'none', exp
     id: 0,
     damageDealt: {
       relic: 0,
+      lure: 0,
       sword: 0,
       ember: 0,
       orbit: 0
@@ -603,6 +611,11 @@ function addGem(game, x, y, value) {
 }
 function hitEnemy(game, enemy, damage, source, nx = 0, ny = 0, periodic = false, impactAngle) {
   if (enemy.hp <= 0 || enemy.boss && enemy.entrance > 0) return 0;
+  const open = source !== 'lure' && openLeft(enemy, game.time) > 0;
+  if (open) {
+    damage *= OPENING.damage;
+    if (!periodic) teachEnemy(game, 'opening');
+  } else if (source !== 'lure' && !periodic) damage *= barkOf(enemy); // Fire burns through bark.
   if (source === 'sword' && game.relics.includes('fang')) damage *= enemy.elite || enemy.boss ? 1.4 : .9;
   if (!periodic && source === 'ember' && (game.ranks.wildfire || game.relics.includes('coal'))) {
     const burnDamage = game.ranks.wildfire ? (game.ranks.comet ? 22 : 12) * (game.relics.includes('coal') ? 1.5 : 1) : 8;
@@ -632,17 +645,21 @@ function hitEnemy(game, enemy, damage, source, nx = 0, ny = 0, periodic = false,
   enemy.knockX += nx * 85;
   enemy.knockY += ny * 85;
   game.damageDealt[source] += actual;
-  effect(game, {
+  if (open) game.lured.open += actual;
+  // Bodies felled by one baited attack share a single tally instead.
+  if (source !== 'lure' || enemy.hp > 0) effect(game, {
     kind: 'damage',
     x: enemy.x,
     y: enemy.y - enemy.size * .9 - 8,
     text: Math.round(damage),
-    tone: source === 'orbit' ? '#8ee6d4' : '#ffe0a0',
+    tone: source === 'lure' ? '#ffb27a' : open ? '#fff6dc' : barkOf(enemy) < 1 ? '#b3ab93' : source === 'orbit' ? '#8ee6d4' : '#ffe0a0',
+    ...(open ? { open } : {}),
     life: .55
   });
   if (enemy.hp <= 0) {
     const directFinish = !periodic && ['sword', 'ember', 'orbit'].includes(source);
-    leaveSpores(game, enemy);
+    if (enemy.wisp) game.events.push('wisp-caught');
+    else leaveSpores(game, enemy);
     if (game.remnants.length >= LIMITS.remnants) game.remnants.shift();
     game.remnants.push({
       x: enemy.x,
@@ -683,8 +700,8 @@ function hitEnemy(game, enemy, damage, source, nx = 0, ny = 0, periodic = false,
     }
     addGem(game, enemy.x, enemy.y, enemy.xp);
     recordSwarmKill(game, enemy);
-    if (enemy.champion) {
-      for (const gem of game.gems) if (Math.hypot(gem.x - enemy.x, gem.y - enemy.y) <= 260) gem.recalled = true;
+    if (enemy.champion || enemy.wisp) {
+      for (const gem of game.gems) if (Math.hypot(gem.x - enemy.x, gem.y - enemy.y) <= (enemy.wisp ? 60 : 260)) gem.recalled = true;
     }
     effect(game, {
       kind: directFinish ? 'finish' : 'pop',
@@ -699,6 +716,40 @@ function hitEnemy(game, enemy, damage, source, nx = 0, ny = 0, periodic = false,
     game.events.push('kill');
   }
   return actual;
+}
+// An enemy's own attack lands on every other creature in its way. A moving body
+// keeps one tally for its whole run, so it strikes each creature only once.
+function strikeCrowd(game, attacker, kind, push, reaches, tally = null, from = attacker) {
+  tally ??= { ids: [], fallen: 0 };
+  let struck = 0;
+  const before = game.kills;
+  for (const enemy of game.enemies) {
+    if (enemy === attacker || enemy.hp <= 0 || tally.ids.includes(enemy.id) || !reaches(enemy)) continue;
+    tally.ids.push(enemy.id);
+    teachEnemy(game, 'lure'); // Before the spores of the fallen ask for the same line.
+    const dx = enemy.x - from.x, dy = enemy.y - from.y, d = Math.hypot(dx, dy) || 1;
+    const nx = push?.x ?? dx / d, ny = push?.y ?? dy / d;
+    if (hitEnemy(game, enemy, blowDamage(kind, game.time), 'lure', nx * 2.4, ny * 2.4) <= 0) continue;
+    struck++;
+    interruptWindup(game, enemy);
+    if (enemy.hp > 0) enemy.openUntil = game.time + OPENING.struck;
+  }
+  if (!struck) return;
+  const fallen = game.kills - before;
+  tally.fallen += fallen;
+  game.lured.kills += fallen;
+  game.lured.best = Math.max(game.lured.best, tally.fallen);
+  game.events.push('lure');
+  if (tally.fallen >= 4 && fallen && game.time - (game.combatImpact?.at ?? -10) >= .6) {
+    game.combatImpact = { at: game.time, strength: Math.min(1, tally.fallen / 8 + .25) };
+    game.impactStop = .045;
+    game.events.push('crowd-break');
+  }
+  if (fallen) {
+    // One tally follows the attack instead of a number for every body.
+    game.effects = game.effects.filter(e => !(e.kind === 'lure' && e.attacker === attacker.id));
+    if (tally.fallen >= 2) effect(game, { kind: 'lure', attacker: attacker.id, x: from.x, y: from.y - 44, text: `유인 ${tally.fallen}`, tone: '#ffcf94', life: .9 });
+  }
 }
 function nearestEnemy(game, maxDistance = Infinity) {
   let nearest = null,
@@ -1102,6 +1153,19 @@ function hurtPlayer(game, damage, source = 'contact', origin) {
       if (d <= 110 + enemy.radius) hitEnemy(game, enemy, 35, 'relic', dx / (d || 1) * 3, dy / (d || 1) * 3);
     }
   }
+  if (source === 'contact') recoil(game);
+}
+// Room to breathe after a touch, for a companion who fights from a distance.
+function recoil(game) {
+  const reach = getCharacter(game.characterId).recoil, p = game.player;
+  if (!reach || game.phase !== 'playing') return;
+  effect(game, { kind: 'ember-burst', x: p.x, y: p.y, range: reach * .75, life: .3 });
+  for (const enemy of game.enemies) {
+    const dx = enemy.x - p.x, dy = enemy.y - p.y, d = Math.hypot(dx, dy) || 1;
+    if (d >= reach || enemy.boss || enemy.elite || enemy.hunt || enemy.slam) continue;
+    // Knockback fades at twelve a second, so this carries each one to the edge.
+    enemy.knockX = dx / d * (reach - d) * 12; enemy.knockY = dy / d * (reach - d) * 12;
+  }
 }
 function updateSlam(game, enemy, dt, distance) {
   if (enemy.champion && enemy.champion !== 'root' || !enemy.elite && enemy.type !== 2) return false;
@@ -1117,7 +1181,7 @@ function updateSlam(game, enemy, dt, distance) {
     };
     enemy.knockX = 0;
     enemy.knockY = 0;
-    Object.assign(enemy.slam, { radius: rule.radius, windup: rule.windup });
+    Object.assign(enemy.slam, { radius: rule.radius, windup: rule.windup, recovery: rule.recovery });
     game.events.push('warning');
   }
   if (!enemy.slam) return false;
@@ -1135,6 +1199,7 @@ function updateSlam(game, enemy, dt, distance) {
       range: rule.radius,
       life: .38
     });
+    strikeCrowd(game, enemy, enemy.elite ? 'root' : 'slam', null, other => Math.hypot(other.x - slam.x, other.y - slam.y) <= rule.radius + other.radius * .7, null, slam);
     if (Math.hypot(game.player.x - slam.x, game.player.y - slam.y) <= rule.radius + 12) hurtPlayer(game, rule.damage, 'slam', slam);
   }
   if (slam.age >= rule.windup + rule.recovery) {
@@ -1196,6 +1261,7 @@ export function updateGame(game, dt, input = {
   game.spawnClock -= dt;
   if (game.time >= BOSS.arrival && !game.bossSpawned) spawnBoss(game);
   updateSwarms(game, dt, spawnEnemy, LIMITS.enemies);
+  updateWisps(game, dt, spawnEnemy);
   if (game.spawnClock <= 0) {
     spawnOpening(game, spawnEnemy);
     const { interval, count } = spawnPlan(game);
@@ -1209,6 +1275,7 @@ export function updateGame(game, dt, input = {
     if (spawnChampion(game, Math.round(game.nextElite / 60) - 1)) game.nextElite += 60;
   }
   // Repel only neighbors in adjacent spatial buckets; retain individual silhouettes.
+  const strike = (...blow) => strikeCrowd(game, ...blow);
   const buckets = new Map();
   for (const e of game.enemies) {
     const k = `${Math.floor(e.x / 56)},${Math.floor(e.y / 56)}`;
@@ -1223,12 +1290,12 @@ export function updateGame(game, dt, input = {
     let pushX = 0,
       pushY = 0;
     if (e.boss) {
-      updateBoss(game, e, dt, hurtPlayer, effect);
+      updateBoss(game, e, dt, hurtPlayer, effect, strike);
       e.hit = Math.max(0, e.hit - dt);
       if (game.phase === 'ended') return;
       continue;
     }
-    const attacking = e.interruptedUntil > game.time || updateChampionBloom(game, e, dt) || updateHound(game, e, dt, hurtPlayer) || updateSlam(game, e, dt, d);
+    const attacking = e.interruptedUntil > game.time || updateChampionBloom(game, e, dt) || updateHound(game, e, dt, hurtPlayer, strike) || updateSlam(game, e, dt, d);
     if (game.phase === 'ended') return;
     const gx = Math.floor(e.x / 56),
       gy = Math.floor(e.y / 56);
@@ -1246,8 +1313,8 @@ export function updateGame(game, dt, input = {
     if (!attacking) {
       const fromX = e.x, fromY = e.y;
       if (e.march && game.time >= e.march.until) e.march = null;
-      const direction = e.march ?? {x:dx/d,y:dy/d};
-      const travelSpeed = e.march ? e.march.speed : e.speed;
+      const circling = prowl(e, dx, dy, d, dt), direction = e.wisp ? flee(e, dx, dy, d, game.time) : e.march ?? circling ?? {x:dx/d,y:dy/d};
+      const travelSpeed = e.wisp ? s.speed * WISP.pace : e.march ? e.march.speed : e.speed * (circling ? PROWL.pace : 1);
       e.x += (direction.x * travelSpeed * danger * (e.slowUntil > game.time ? .7 : 1) + pushX + e.knockX) * dt;
       e.y += (direction.y * travelSpeed * danger * (e.slowUntil > game.time ? .7 : 1) + pushY + e.knockY) * dt;
       e.walk = (e.walk ?? 0) + Math.hypot(e.x - fromX, e.y - fromY);
@@ -1262,7 +1329,7 @@ export function updateGame(game, dt, input = {
       e.y = p.y + Math.sin(a) * game.spawnRadius;
       e.march = null; e.hunt = null; e.slam = null; e.huntClock = 2; e.attackClock = 2.2;
     }
-    if (!attacking && Math.hypot(p.x - e.x, p.y - e.y) < e.radius + 12) {
+    if (!attacking && !e.wisp && Math.hypot(p.x - e.x, p.y - e.y) < e.radius + 12) {
       hurtPlayer(game, e.damage * danger, 'contact', e);
       if (game.phase === 'ended') return;
     }
@@ -1273,6 +1340,10 @@ export function updateGame(game, dt, input = {
   if (game.phase === 'ended') return;
   const killsBefore = game.kills, elitesBefore = game.eliteKills;
   if (burstStep) {
+    // The rush of air clears any spores it passes through.
+    const spores = game.spores.length;
+    game.spores = game.spores.filter(s => burstDistance(game.burst, s.x, s.y) > BURST.width + sporeRule(s).radius * .6);
+    if (game.spores.length < spores) game.events.push('scatter');
     const source=getCharacter(game.characterId).weapon,b=game.burst;
     const damage=s[`${source}Damage`]*BURST.damage;
     for(const enemy of game.enemies) if(enemy.hp>0&&!b.hitIds.includes(enemy.id)&&burstDistance(b,enemy.x,enemy.y)<=BURST.width+enemy.radius) {
@@ -1280,7 +1351,7 @@ export function updateGame(game, dt, input = {
       if(hitEnemy(game,enemy,damage,source,b.x*1.6,b.y*1.6)>0) {
         b.hitIds.push(enemy.id);
         if (game.time < RUN_SECONDS && interruptWindup(game,enemy)) {
-          b.interrupts++; game.events.push('interrupt');
+          b.interrupts++; refundBurst(game); game.events.push('interrupt');
           effect(game,{kind:'interrupt',x:enemy.x,y:enemy.y-enemy.size*.9-26,text:'끊음',tone:'#fff0c2',life:.5});
         }
       }

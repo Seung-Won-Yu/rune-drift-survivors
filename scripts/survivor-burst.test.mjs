@@ -1,3 +1,4 @@
+import { BARK } from '../src/survivor/openings.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {BURST,canBurst,burstCooldown} from '../src/survivor/burst.js';
@@ -45,7 +46,7 @@ test('the brief dodge does not extend contact invulnerability through its tail o
 test('all companions strike through their real primary damage exactly once per enemy',()=>{
  for(const [id,source] of [['ash','sword'],['ember','ember'],['grove','orbit']]) {
   const g=run(id),e=spawnEnemy(g,2,false,{x:70,y:0});Object.assign(e,{speed:0,hp:10000,damage:0,orbAt:999});
-  const expected=stats(g)[`${source}Damage`]*BURST.damage;
+  const expected=stats(g)[`${source}Damage`]*BURST.damage*BARK;
   updateGame(g,1/60,{x:0,y:0,burst:{x:1,y:0}});frames(g,30);
   assert.ok(Math.abs(10000-e.hp-expected)<1e-8,id);
   assert.ok(Math.abs(g.damageDealt[source]-expected)<1e-8,id);
@@ -241,7 +242,7 @@ test('only a real breakthrough contact interrupts a surviving ordinary windup',(
   updateGame(g,1/60,{x:0,y:0,burst:{x:1,y:0}});
   assert.equal(e.hunt??e.slam,null);assert.equal(g.burst.interrupts,1);
   assert.ok(e.interruptedUntil>g.time);assert.equal(g.kills,0);assert.equal(g.xp,0);
-  assert.ok(Math.abs(hp-e.hp-stats(g).swordDamage*BURST.damage)<1e-8);
+  assert.ok(Math.abs(hp-e.hp-stats(g).swordDamage*BURST.damage*(type===2?BARK:1))<1e-8);
   frames(g,10);assert.equal(g.burst.interrupts,1);assert.equal(g.events.filter(e=>e==='interrupt').length,1);
  }
 });

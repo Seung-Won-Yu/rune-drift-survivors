@@ -4,7 +4,8 @@ import { SIGNATURES } from './signature.js';
 import { impactPose, companionActionPose, hurtFeedback, companionFacing, combatKick, contactKick } from './impact.js';
 import { sporeRule } from './enemies.js';
 import { enemyMotion } from './motion.js';
-import { drawEnemyGround, drawEnemyWarnings } from './enemy-render.js';
+import { drawEnemyGround, drawEnemyWarnings, drawOpening } from './enemy-render.js';
+import { openLeft } from './openings.js';
 import { ENCOUNTERS } from './encounters.js';
 import { orbitPositions } from './game.js';
 import { BOSS } from './boss.js';
@@ -204,7 +205,10 @@ export function createRenderer(canvas, art, preferences = {motion: 'system', dam
     for (const e of game.encounters) if (['available', 'active'].includes(e.state) && near(e, 200)) light.add(e.kind === 'altar' ? 'moss' : 'blood', e.x, e.y - 16, 190, .75);
     // Damage areas warm the floor beneath actors; their edges are drawn later.
     for (const s of game.spores) light.add('moss', s.x, s.y, sporeRule(s).radius * 1.35, .4);
+    let glows = 0; // A felled pack can leave dozens open; a dozen of them light the ground.
     for (const e of game.enemies) {
+      if (e.wisp) light.add('lantern', e.x, e.y - 26, 170, .95 * flicker(e.id, .12));
+      else if (glows < 12 && near(e, 60) && openLeft(e, game.time) > 0 && ++glows) light.add('lantern', e.x, e.y - 18, e.boss ? 190 : 105, .8);
       if (e.boss) light.add('blood', e.x, e.y - 40, 270, .9 * flicker(1, .06));
       else if (e.elite) light.add('fire', e.x, e.y - 20, 130, .5);
       else if (e.burn?.until > game.time && near(e, 60)) light.add('fire', e.x, e.y - 20, 70, .55);
@@ -381,6 +385,7 @@ export function createRenderer(canvas, art, preferences = {motion: 'system', dam
     // must read: it stays at full brightness above the night.
     ctx.save(); ctx.globalCompositeOperation = 'lighter';
     for (const prop of scenery) { const lamp = lampOf(prop); if (lamp) light.halo(ctx, lamp.x, lamp.y, 58, .62); }
+    for (const a of actors) if (a.wisp) light.halo(ctx, a.x, a.y - a.size * .42, 40, .75);
     if (!reduced.matches) drawFireflies(game, left, top, viewW, viewH);
     for (const gem of game.gems) if (visible(gem, 30, 40)) gems.glow(ctx, gem, p, light, reduced.matches);
     const fallen = game.remnants.filter(remnant => remnant.age < .16).length, share = Math.min(1, 3.2 / Math.max(1, fallen));
@@ -388,6 +393,7 @@ export function createRenderer(canvas, art, preferences = {motion: 'system', dam
     drawPickup(ctx, game, light, reduced.matches);
     ctx.restore(); ctx.globalAlpha = 1;
     for (const a of actors) {
+      drawOpening(ctx, a, game.time);
       const distanceSq = distance(a);
       if (a.burn && a.burn.until > game.time) for (const side of crowded && distanceSq > 160 ** 2 ? [0] : [-1, 0, 1]) {
         const lift = reduced.matches ? 0 : Math.sin(game.time * 8 + side) * 3, x = a.x + side * 11, y = a.y - 28, tall = 17 + lift - Math.abs(side) * 5;
@@ -552,9 +558,9 @@ export function createRenderer(canvas, art, preferences = {motion: 'system', dam
           ctx.save(); ctx.translate(e.x, e.y - e.range * .42);
           drawWeaponMotif(ctx, 'lunar', 16); ctx.restore();
         }
-      } else if (e.kind === 'damage' || e.kind === 'interrupt') {
+      } else if (['damage', 'interrupt', 'lure'].includes(e.kind)) {
         // Bigger blows print bigger, land with a short pop and drift apart.
-        const weight = e.kind === 'interrupt' ? 3 : Math.min(9, Math.sqrt(Math.max(0, Number(e.text) || 0)) * .7);
+        const weight = e.kind === 'interrupt' ? 3 : e.kind === 'lure' ? 8 : Math.min(9, Math.sqrt(Math.max(0, Number(e.text) || 0)) * .7) + (e.open ? 3 : 0);
         const pop = reduced.matches ? 1 : 1 + .45 * Math.max(0, 1 - e.age / .11);
         ctx.globalAlpha = Math.min(1, (1 - progress) * 2.4);
         label(e.text, e.x + (reduced.matches ? 0 : (noise(e.x, e.y) - .5) * 26 * progress), e.y - (1 - (1 - progress) ** 2) * 26, e.tone, (13 + weight) * pop, 12 + weight * .5);

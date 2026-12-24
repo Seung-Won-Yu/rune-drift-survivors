@@ -1,3 +1,4 @@
+import { BARK } from '../src/survivor/openings.js';
 import test from 'node:test';
 import { createPilot } from '../src/survivor/qa-pilot.js';
 import { BOSS } from '../src/survivor/boss.js';
@@ -102,7 +103,7 @@ test('evolved crescent pierces targets beyond the sword without repeat hits',()=
   const g=playing();g.ranks.dawn=1;g.swordClock=999;
   const a=spawnEnemy(g,2,false,{x:210,y:0}),b=spawnEnemy(g,2,false,{x:250,y:0});a.speed=b.speed=0;
   g.shots.push({kind:'crescent',x:150,y:0,vx:330,vy:0,life:.85,damage:20,hitIds:[]});
-  frames(g,60);assert.equal(a.hp,75);assert.equal(b.hp,75);assert.equal(g.damageDealt.sword,40);
+  frames(g,60);assert.equal(a.hp,95-20*BARK);assert.equal(b.hp,95-20*BARK);assert.equal(g.damageDealt.sword,40*BARK);
 });
 test('a charged sword cleave releases three real piercing blades from the first weapon',()=>{
   const g=playing();g.ranks.sword=2;g.signature.charge=1;g.swordClock=0;
@@ -119,7 +120,7 @@ test('a charged sword cleave releases three real piercing blades from the first 
 });
 test('a returning crescent hits once per pass, follows the current player and freezes on pause',()=>{
   const g=playing();g.ranks.sword=0;
-  const e=spawnEnemy(g,2,false,{x:100,y:0});e.hp=e.maxHp=1000;e.speed=0;
+  const e=spawnEnemy(g,0,false,{x:100,y:0});e.hp=e.maxHp=1000;e.speed=0;
   g.shots.push({kind:'crescent',charged:true,x:40,y:0,vx:380,vy:0,life:1.4,damage:10,turnAt:.3,hitIds:[]});
   frames(g,12);assert.equal(e.hp,990);pauseGame(g);
   const before=JSON.stringify(g);frames(g,30);assert.equal(JSON.stringify(g),before);resumeGame(g);
@@ -173,7 +174,7 @@ test('charged fire splits once into damaging fragments without striking its orig
   assert.ok(g.shots.some(s=>s.kind==='ember-splinter'));
   assert.ok(g.shots.filter(s=>s.kind==='ember-splinter').every(s=>!s.empowered&&s.ignoreId===front.id));
   assert.ok(back.hp<1000,'an emitted fragment must reach the second target');
-  assert.ok(Math.abs(front.hp-(1000-stats(g).emberDamage*1.45))<1e-6,'fragments cannot multiply damage inside the initial victim');
+  assert.ok(Math.abs(front.hp-(1000-stats(g).emberDamage*1.45*BARK))<1e-6,'fragments cannot multiply damage inside the initial victim');
   g.ranks.ember=0;frames(g,60);assert.equal(g.shots.length,0);
 });
 test('evolved fire fragments explode once and exclude their original victim from the secondary blasts',()=>{
@@ -181,7 +182,7 @@ test('evolved fire fragments explode once and exclude their original victim from
   const front=spawnEnemy(g,2,false,{x:80,y:0}),back=spawnEnemy(g,2,false,{x:115,y:0});
   for(const e of [front,back]) {e.hp=e.maxHp=1000;e.speed=0;}
   frames(g,30,{signature:{x:1,y:0}});
-  const initial=stats(g).emberDamage*1.45;
+  const initial=stats(g).emberDamage*1.45*BARK;
   assert.ok(Math.abs(front.hp-(1000-initial))<1e-6);
   assert.ok(back.hp<1000-initial,'secondary blasts deal actual additional crowd damage');
   assert.equal(g.signature.activations,1);assert.ok(g.shots.length<=3);
@@ -234,7 +235,7 @@ test('a boss charge hits the marked lane then warns before its followup',()=>{
   const g=playing();g.swordClock=999;const boss=spawnBoss(g);
   Object.assign(boss,{x:180,y:0,entrance:0,attackClock:0});frames(g,55);assert.equal(g.player.hp,100);
   frames(g,50);assert.equal(g.player.hp,100-BOSS.chargeDamage);assert.equal(g.damageTaken.charge,BOSS.chargeDamage);
-  frames(g,45);assert.equal(boss.pattern.kind,'thorns');assert.ok(boss.pattern.age<.15);assert.equal(g.thorns.length,0);
+  frames(g,Math.round(BOSS.recovery*60)-3);assert.equal(boss.pattern.kind,'thorns');assert.ok(boss.pattern.age<.15);assert.equal(g.thorns.length,0);
 });
 test('near charges lock a shorter lane and keep their endpoint independently of later player motion',()=>{
   for(const [distance,length] of [[80,152],[180,252],[420,270]]) {
@@ -260,7 +261,7 @@ function pairedBoss(enraged=false) {
   const boss=spawnBoss(g);Object.assign(boss,{x:180,y:0,entrance:0,attackClock:0});
   if(enraged)boss.hp=boss.maxHp*.45;
   frames(g,1);const chargeAngle=boss.pattern.angle;
-  frames(g,70,{x:0,y:1});frames(g,80);
+  frames(g,70,{x:0,y:1});frames(g,62+Math.round(BOSS.recovery*60)-32);
   return {g,boss,chargeAngle};
 }
 test('charge recovery leads to a newly aimed followup with a full thorn warning and final recovery',()=>{
@@ -275,7 +276,7 @@ test('charge recovery leads to a newly aimed followup with a full thorn warning 
     frames(g,3);assert.equal(g.thorns.length,enraged?11:7);
     const before=JSON.stringify({boss,thorns:g.thorns,time:g.time});pauseGame(g);frames(g,60);
     assert.equal(JSON.stringify({boss,thorns:g.thorns,time:g.time}),before);resumeGame(g);
-    frames(g,60);assert.equal(boss.pattern,null);assert.ok(boss.attackClock>0,'the complete pair keeps its normal rest');
+    frames(g,Math.ceil(BOSS.recovery*60)+6);assert.equal(boss.pattern,null);assert.ok(boss.attackClock>0,'the complete pair keeps its normal rest');
     assert.ok(g.thorns.length<=BOSS.maxThorns);
   }
 });
@@ -397,8 +398,8 @@ test('comet explosion hits nearby enemies once without reaching a distant enemy'
   const a=spawnEnemy(g,2,false,{x:160,y:0}),b=spawnEnemy(g,2,false,{x:160,y:45}),c=spawnEnemy(g,2,false,{x:160,y:140});
   for(const e of [a,b,c])e.speed=0;
   g.shots.push({x:155,y:0,vx:290,vy:0,life:2,damage:30,blast:true});frames(g,1);
-  assert.equal(a.hp,65);assert.equal(b.hp,65);assert.equal(c.hp,95);assert.equal(g.damageDealt.ember,60);
-  assert.ok(g.effects.some(e=>e.kind==='ember-burst'));frames(g,1);assert.equal(g.damageDealt.ember,60);
+  const left=95-30*BARK;assert.equal(a.hp,left);assert.equal(b.hp,left);assert.equal(c.hp,95);assert.equal(g.damageDealt.ember,60*BARK);
+  assert.ok(g.effects.some(e=>e.kind==='ember-burst'));frames(g,1);assert.equal(g.damageDealt.ember,60*BARK);
 });
 test('lunar pulse repels close enemies and does not hit beyond its boundary',()=>{
   const g=playing();g.ranks.orbit=3;g.ranks.lunar=1;g.swordClock=999;g.pulseClock=0;

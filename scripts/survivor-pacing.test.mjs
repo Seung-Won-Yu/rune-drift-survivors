@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGame, startGame, updateGame, chooseUpgrade, spawnEnemy, spawnChampion, pauseGame, resumeGame, LIMITS, draftUpgrades, rerollUpgrades } from '../src/survivor/game.js';
 import { combatPacing, spawnPlan, PACING } from '../src/survivor/pacing.js';
-import { SWARMS, SWARM_WINDOW } from '../src/survivor/swarms.js';
+import { SWARMS, SWARM_WINDOW, CHAMPION_STAGE, createSwarms } from '../src/survivor/swarms.js';
 
 const swarmGame = () => {
   const g = createGame(42); startGame(g);
@@ -53,12 +53,17 @@ test('an unbroken wave times out without free XP, and choices freeze its real de
   assert.equal(g.swarms.cleared,0);assert.equal(g.xp,0);assert.equal(g.enemies.length,count);
 });
 
-test('crowded fields defer a swarm without replacing enemies and the boss cancels pending pressure', () => {
+test('a crowd in sight defers a swarm, unseen stragglers give up their places and the boss cancels pending pressure', () => {
   const g=swarmGame();g.ranks.sword=0;
-  for(let i=0;i<LIMITS.enemies;i++) spawnEnemy(g,0,false,{x:500+i*40,y:500});
+  for(let i=0;i<LIMITS.enemies;i++) {const a=i/LIMITS.enemies*Math.PI*2;spawnEnemy(g,0,false,{x:Math.cos(a)*300,y:Math.sin(a)*300});}
   const ids=g.enemies.map(e=>e.id);
   updateGame(g,1/30);assert.equal(g.swarms.active,null);assert.ok(g.swarms.pending);
   assert.deepEqual(g.enemies.map(e=>e.id),ids);
+  for(const e of g.enemies.slice(0,40)){e.x*=4;e.y*=4;}
+  const near=g.enemies.slice(40).map(e=>e.id);
+  updateGame(g,1/30);assert.equal(g.swarms.active.total,14);assert.ok(g.enemies.length<=LIMITS.enemies);
+  assert.ok(near.every(id=>g.enemies.some(e=>e.id===id)),'nobody in sight may vanish');
+  g.swarms=createSwarms();g.swarms.opening=true;g.time=21.99;
   g.enemies=[];updateGame(g,1/30);assert.equal(g.swarms.active.total,14);
   g.time=239.99;updateGame(g,1/30);
   assert.equal(g.bossSpawned,true);assert.equal(g.swarms.active,null);assert.equal(g.swarms.pending,null);

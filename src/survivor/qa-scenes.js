@@ -1,7 +1,8 @@
 // Development only. Staged moments for tests and captures, and a readable copy of
 // a run. main.js reaches this behind import.meta.env.DEV, so no build ships it.
 import { attackPose, hurtFeedback } from './impact.js';
-import { GIANT } from './enemies.js';
+import { GIANT, HOUND } from './enemies.js';
+import { CHAMPION_HUNT } from './champions.js';
 import { combatPacing } from './pacing.js';
 import { experimentProgress } from './experiments.js';
 import { runPreparation } from './progression.js';
@@ -37,6 +38,27 @@ export function stageScene(name, previous, profile, notice = () => {}) {
     game.swordClock=game.emberClock=game.pulseClock=999;
     for(const [x,y] of character==='grove'?[[70,0],[125,0],[180,0]]:character==='ember'?[[180,55],[260,85],[300,100]]:[[180,0],[260,25],[300,-30]]) {
       const enemy=spawnEnemy(game,0,false,{x,y});Object.assign(enemy,{speed:0,damage:0,hp:50000,maxHp:50000});
+    }
+  } else if (['lure', 'openings', 'quake', 'wisp'].includes(name)) {
+    game.time = 100; game.nextElite = 999; game.xpNeed = 99999;
+    if (name === 'lure') {
+      // The club is about to land where the player stood a moment ago.
+      Object.assign(game.player, { x: 118, y: 24 });
+      const giant = spawnEnemy(game, 2, false, { x: 0, y: -84 });
+      Object.assign(giant, { speed: 0, slam: { x: 0, y: 0, age: GIANT.windup - .35, hit: false, radius: GIANT.radius, windup: GIANT.windup, recovery: GIANT.recovery } });
+      for (let i = 0; i < 9; i++) spawnEnemy(game, i % 4 === 3 ? 1 : 0, false, { x: Math.cos(i * 2.4) * (12 + i * 5), y: Math.sin(i * 2.4) * (10 + i * 4) }).speed = 0;
+    } else if (name === 'openings') {
+      const giant = spawnEnemy(game, 2, false, { x: 92, y: 6 }), hound = spawnEnemy(game, 1, false, { x: -88, y: 34 }), fang = spawnEnemy(game, 1, true, { x: 20, y: -120 });
+      giant.slam = { x: 40, y: 10, age: GIANT.windup + .1, hit: true, radius: GIANT.radius, windup: GIANT.windup, recovery: GIANT.recovery };
+      hound.hunt = { x: -230, y: 34, angle: 0, age: HOUND.windup + HOUND.duration + .1, hit: true, tally: { ids: [], fallen: 0 } };
+      Object.assign(fang, { champion: 'fang', name: '가시 송곳니', hp: 730, maxHp: 730, bornAt: game.time - 30, hunt: { x: -200, y: -120, angle: 0, age: CHAMPION_HUNT.windup + CHAMPION_HUNT.duration + .1, hit: true, tally: { ids: [], fallen: 0 } } });
+    } else if (name === 'quake') {
+      game.time = 262; game.night.sovereign = 'giant';
+      const boss = spawnBoss(game);
+      Object.assign(boss, { x: 170, y: -40, entrance: 0, hp: boss.maxHp * .4, enraged: true, attackIndex: 2, attackClock: 0 });
+    } else {
+      game.night.wisps = [game.time];
+      for (let i = 0; i < 6; i++) spawnEnemy(game, 0, false, { x: Math.cos(i) * 170, y: Math.sin(i) * 130 });
     }
   } else if (name === 'goal-comet') {
     game.goal='evolution:comet';game.level=4;game.ranks.sword=3;game.ranks.ember=1;
@@ -317,6 +339,10 @@ export function stageScene(name, previous, profile, notice = () => {}) {
   } else if (name === 'survived') {
     game.time = RUN_SECONDS - .001;
     updateGame(game, 1 / 60);
+  } else if (name === 'lured-result') {
+    Object.assign(game.damageDealt, { sword: 2400, lure: 600 });
+    Object.assign(game, { lured: { kills: 14, best: 6, open: 820 }, kills: 180, time: 150, phase: 'ended', outcome: 'defeat' });
+    game.player.hp = 0; game.damageTaken.quake = 40;
   } else if (name === 'defeat') {
     game.player.hp = 0;
     game.phase = 'ended';
@@ -329,7 +355,7 @@ export function stageScene(name, previous, profile, notice = () => {}) {
     });
     enemy.hp = enemy.maxHp = 999;
     enemy.speed = 0;
-  } else if (name === 'stress' || name === 'stress-expansion') {
+  } else if (['stress', 'stress-open', 'stress-expansion'].includes(name)) {
     game.time = 240;
     game.nextElite = 999;
     game.xpNeed = 999999;
@@ -340,6 +366,7 @@ export function stageScene(name, previous, profile, notice = () => {}) {
           y: Math.sin(a) * (95 + i * 2)
         });
       e.hp = e.maxHp = 100000;
+      if (name === 'stress-open') { e.openUntil = Infinity; e.type = i % 8 === 0 ? 2 : i % 8 === 1 ? 1 : 0; }
     }
     for (let i = 0; i < 240; i++) {
       const a = i * 2.399;
@@ -468,6 +495,8 @@ export function describeRun({ game, profile, preferences, reduced, audio, storag
   keepsake: game.keepsake,
   vow: game.vow,
   night: game.night.id,
+  lured: {...game.lured},
+  wisps: game.enemies.filter(e => e.wisp).length,
   goal: game.goal,
   goalProgress: goalProgress(game),
   rerolls: game.rerolls,

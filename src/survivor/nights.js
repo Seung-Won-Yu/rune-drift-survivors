@@ -33,7 +33,7 @@ export const NIGHTS = {
       { until: 240, name: '포위하는 무리', mushroom: .45, hound: .43 },
       { until: Infinity, name: '최후의 대결', mushroom: .6, hound: .37 }
     ],
-    hunts: 3,
+    hunts: 3, sovereign: 'hunt',
     champions: ['fang', 'bloom', 'root'],
     events: { chest: 40, altar: 128 }, sky: [.82, 1, 1.24]
   },
@@ -54,7 +54,7 @@ export const NIGHTS = {
       { until: 240, name: '포자 안개', mushroom: .76, hound: .1 },
       { until: Infinity, name: '최후의 대결', mushroom: .85, hound: .1 }
     ],
-    spores: { limit: 8, interval: .4, lasting: true },
+    spores: { limit: 8, interval: .4, lasting: true }, sovereign: 'spore',
     champions: ['bloom', 'root', 'fang'],
     events: { altar: 70, chest: 150 }, sky: [.86, 1.17, .92]
   },
@@ -63,23 +63,29 @@ export const NIGHTS = {
     arrival: '거인들이 줄지어 다가와요 · 틈으로 지나가세요',
     // Few bodies, wide gaps and heavy steps; every one is worth the fight.
     swarms: [
-      { at: 34, count: 3, speed: 36, type: GIANT, hp: 48, march: true, pace: 78, step: 66 },
-      { at: 98, count: 4, speed: 38, type: GIANT, hp: 84, march: true, pace: 84, step: 66 },
-      { at: 164, count: 5, speed: 40, type: GIANT, hp: 128, march: true, pace: 90, step: 66 },
-      { at: 214, count: 6, speed: 42, type: GIANT, hp: 164, march: true, pace: 96, step: 66 }
+      { at: 34, count: 3, speed: 36, type: GIANT, hp: 40, march: true, pace: 78, step: 66 },
+      { at: 98, count: 4, speed: 38, type: GIANT, hp: 62, march: true, pace: 84, step: 66 },
+      { at: 164, count: 5, speed: 40, type: GIANT, hp: 88, march: true, pace: 90, step: 66 },
+      { at: 214, count: 6, speed: 42, type: GIANT, hp: 112, march: true, pace: 96, step: 66 }
     ],
     waves: [
       { until: 26, name: '숲의 가장자리', mushroom: 1, hound: 0 },
-      { until: 90, name: '땅이 울린다', mushroom: .82, hound: .06 },
-      { until: 150, name: '일어서는 나무들', mushroom: .73, hound: .08 },
-      { until: 210, name: '거인의 숲', mushroom: .68, hound: .08 },
-      { until: 240, name: '무거운 발걸음', mushroom: .66, hound: .08 },
+      { until: 90, name: '땅이 울린다', mushroom: .85, hound: .06 },
+      { until: 150, name: '일어서는 나무들', mushroom: .78, hound: .08 },
+      { until: 210, name: '거인의 숲', mushroom: .75, hound: .08 },
+      { until: 240, name: '무거운 발걸음', mushroom: .73, hound: .08 },
       { until: Infinity, name: '최후의 대결', mushroom: .75, hound: .08 }
     ],
-    slams: 2,
+    slams: 2, sovereign: 'giant',
     champions: ['root', 'bloom', 'fang'],
     events: { altar: 52, chest: 112 }, sky: [1.42, 1.06, .86]
   }
+};
+// Told once, when the sovereign falls below half health.
+export const SOVEREIGN_RITES = {
+  hunt: '군주가 쉬지 않고 두 번 돌진해요 · 한 번 더 피하세요',
+  spore: '군주가 달린 자리에 포자가 피어요 · 길에서 벗어나세요',
+  giant: '군주가 땅을 세 번 내려찍어요 · 원 밖으로 이동하세요'
 };
 export const nightIds = Object.keys(NIGHTS);
 export const validNight = id => typeof id === 'string' && Object.hasOwn(NIGHTS, id) ? id : null;
@@ -97,8 +103,12 @@ export function createNight(id, random) {
     waves: night.waves, sky: night.sky ?? null,
     // How many hounds may lunge and ordinary giants may slam at the same moment.
     spores: night.spores ?? null, hunts: night.hunts ?? 0, slams: night.slams ?? 1,
+    // What the sovereign borrows from this night below half health.
+    sovereign: known ? night.sovereign ?? null : null,
     swarms: night.swarms.map(beat => ({ ...beat, at: beat.at + drift(4) })),
     champions: championOrder(night.champions),
+    // Lantern mushrooms cross the quieter minutes. The taught first run has none.
+    wisps: known ? [78, 198].map(at => at + drift(5)) : [],
     events: Object.fromEntries(Object.keys(ENCOUNTERS).map(kind => [kind, night.events[kind] + drift(6)]))
   };
 }

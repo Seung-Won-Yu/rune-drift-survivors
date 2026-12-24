@@ -1,11 +1,12 @@
 import { CHAMPION_HUNT, CHAMPION_SPORE } from './champions.js';
+import { OPENING, sweeps } from './openings.js';
 export const huntRule = enemy => enemy.champion === 'fang' ? CHAMPION_HUNT : HOUND;
 export const SPORE = { radius: 32, windup: .7, active: 1.6, damage: 6, limit: 4, interval: .6 };
 // On the night of spores the ground stays closed longer; the warning is unchanged.
 export const LASTING_SPORE = { ...SPORE, active: 2.8 };
 export const sporeRule = spore => spore.royal ? CHAMPION_SPORE : spore.lasting ? LASTING_SPORE : SPORE;
-export const HOUND = { windup: .8, duration: .4, recovery: .65, cooldown: 4.6, length: 150, width: 30, damage: 12, limit: 2 };
-export const GIANT = { radius: 62, windup: 1.15, recovery: .85, cooldown: 5.4, damage: 18 };
+export const HOUND = { windup: .8, duration: .4, recovery: 1.1, cooldown: 4.2, length: 150, width: 30, damage: 12, limit: 2 };
+export const GIANT = { radius: 62, windup: 1.15, recovery: 1.5, cooldown: 4.4, damage: 18 };
 export const WAVES = [
   { until: 30, name: '숲의 가장자리', mushroom: 1, hound: 0 },
   { until: 90, name: '사냥개의 발소리', mushroom: .7, hound: .3 },
@@ -19,8 +20,13 @@ export function enemyTypeAt(time, roll, waves) {
   const wave = waveAt(time, waves);
   return roll < wave.mushroom ? 0 : roll < wave.mushroom + wave.hound ? 1 : 2;
 }
+// One lesson at a time. A first lunge or slam is taught as it is prepared; the
+// rest wait for a quiet line and are taught the next time they happen.
+export const LESSON_GAP = 3;
 export function teachEnemy(game, kind) {
   if (game.enemyLessons.includes(kind)) return;
+  if (!['hound', 'giant'].includes(kind) && game.time - game.lessonAt < LESSON_GAP) return;
+  game.lessonAt = game.time;
   game.enemyLessons.push(kind);
   game.events.push(`learn-${kind}`);
 }
@@ -44,14 +50,25 @@ export function updateSpores(game, dt, hurt) {
   game.spores = game.spores.filter(s => s.age < sporeRule(s).windup + sporeRule(s).active);
 }
 export const activeThreats = game => game.enemies.filter(e => e.hp > 0 && (e.hunt || e.slam)).length;
-export function updateHound(game, enemy, dt, hurt) {
+// Hounds circle just outside reach before they commit; mushrooms simply walk.
+// The ring puts the crowd between hunter and prey, which is what a lunge hits.
+export const PROWL = { ring: 145, reach: 225, seconds: 2.4, pace: 1.25 };
+export function prowl(enemy, dx, dy, d, dt) {
+  if (enemy.type !== 1 || enemy.elite || enemy.march || d > PROWL.reach) return null;
+  enemy.prowl ??= PROWL.seconds;
+  if (enemy.prowl <= 0) return null;
+  enemy.prowl -= dt;
+  const lean = Math.max(-1, Math.min(1, (d - PROWL.ring) / 55)), turn = Math.sqrt(1 - lean * lean) * (enemy.id % 2 ? 1 : -1);
+  return { x: dx / d * lean - dy / d * turn, y: dy / d * lean + dx / d * turn };
+}
+export function updateHound(game, enemy, dt, hurt, strike) {
   if (enemy.type !== 1 || enemy.elite && enemy.champion !== 'fang') return false;
   const rule = huntRule(enemy);
   enemy.huntClock -= dt;
   if (!enemy.hunt && enemy.huntClock <= 0) {
     const d = Math.hypot(enemy.x-game.player.x,enemy.y-game.player.y);
     if (d > 55 && d < 240 && activeThreats(game) < 3 && game.enemies.filter(e=>e.hp>0 && e.hunt).length < Math.max(rule.limit, game.night.hunts)) {
-      enemy.hunt = { x: enemy.x, y: enemy.y, angle: Math.atan2(game.player.y-enemy.y,game.player.x-enemy.x), age: 0, hit: false };
+      enemy.hunt = { x: enemy.x, y: enemy.y, angle: Math.atan2(game.player.y-enemy.y,game.player.x-enemy.x), age: 0, hit: false, tally: { ids: [], fallen: 0 } };
       enemy.knockX = enemy.knockY = 0;
       teachEnemy(game, 'hound');
     }
@@ -74,8 +91,9 @@ export function updateHound(game, enemy, dt, hurt) {
       hunt.hit=true; hurt(game,rule.damage,'hunt',hunt);
     }
   }
+  if (to > from) strike?.(enemy, enemy.champion ? 'fang' : 'hunt', { x: c, y: s }, other => sweeps(hunt, hunt.angle, from, to, rule.width / 2, other), hunt.tally);
   if (hunt.age >= rule.windup + rule.duration + rule.recovery) {
-    enemy.hunt=null; enemy.huntClock=rule.cooldown;
+    enemy.hunt=null; enemy.huntClock=rule.cooldown; enemy.prowl=PROWL.seconds;
   }
   return true;
 }
@@ -92,6 +110,7 @@ export function interruptWindup(game, enemy) {
     enemy.attackClock = GIANT.cooldown;
   } else return false;
   enemy.interruptedUntil = game.time + .35;
+  enemy.openUntil = game.time + OPENING.cut;
   enemy.hit = Math.max(enemy.hit, .18);
   return true;
 }

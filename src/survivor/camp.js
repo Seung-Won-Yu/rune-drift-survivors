@@ -188,7 +188,8 @@ export function resultTakeaway(game, profile, rewards = {}) {
     hunt: '사냥개가 몸을 낮추면 달려오는 방향의 옆으로 피하세요.',
     spore: '버섯이 남긴 포자 원은 잠시 기다렸다 지나가세요.',
     contact: '적의 무리 한가운데보다 가장자리를 따라 이동해 보세요.',
-    slam: '내려찍기 전에 원 밖으로 빠져나오세요.',
+    slam: '내려찍기 전에 원 밖으로 빠져나오고, 멈춘 거인의 빈틈을 노려보세요.',
+    quake: '군주의 원이 차오르기 전에 원 밖으로 빠져나오세요.',
     charge: '군주의 돌진 방향 옆으로 이동해 공격 뒤 빈틈을 노려보세요.',
     thorns: '가시 사이의 빈 공간으로 조금씩 이동해 보세요.'
   };
@@ -231,7 +232,7 @@ export function resultOverview(game, profile, rewards) {
   const {counts, feature, tip, cause, remaining} = resultTakeaway(game, profile, rewards);
   return `<section class="result-takeaway" aria-label="이번에 얻은 것"><div class="result-earned"><h2>${counts.length ? '이번에 얻은 것' : '다음 목표'}</h2>${counts.length ? `<ul class="earned-tokens">${counts.map((row,i) => `<li style="--reveal:${i * 70}ms"><small>${row.label} <b>${row.value}</b></small></li>`).join('')}</ul>` : '<p>새 발견은 없지만 기록은 남았어요.</p>'}</div><div class="result-next-step"><div class="result-reward-art" aria-hidden="true">${rewardArt(feature.id)}</div><div><small>${feature.label}</small><h3>${feature.title}</h3><p>${feature.detail}</p>${feature.note ? `<p class="reward-use">${feature.note}</p>` : ''}<button class="secondary" ${resultAction(feature)}>${feature.action} <span aria-hidden="true">→</span></button></div></div>${tip ? `<p class="result-coaching"><strong>가장 아팠던 공격 · ${cause.name} ${cause.share}%</strong> ${tip}</p>` : ''}${remaining.length ? `<ul class="earned-rewards" aria-label="함께 얻은 보상">${remaining.map(item => `<li><button class="earned-reward" ${resultAction(item)}><span class="earned-reward-art" aria-hidden="true">${rewardArt(item.id)}</span><span class="earned-reward-copy"><small>${item.kind}</small><strong>${item.title}</strong><span>${item.detail}</span></span><span class="earned-reward-link">${item.preparation ? '기록' : '도감'} <span aria-hidden="true">›</span></span></button></li>`).join('')}</ul>` : ''}</section>`;
 }
-const WOUNDS = {hunt: '사냥개의 돌진', spore: '버섯의 포자', contact: '적과 부딪힘', slam: '거인의 내려찍기', charge: '군주의 돌진', thorns: '군주의 가시'};
+const WOUNDS = {hunt: '사냥개의 돌진', spore: '버섯의 포자', contact: '적과 부딪힘', slam: '거인의 내려찍기', charge: '군주의 돌진', thorns: '군주의 가시', quake: '군주의 내려찍기'};
 // Which weapon carried the run, in one bar.
 export function damageShare(game) {
   const total = Object.values(game.damageDealt).reduce((sum, dealt) => sum + dealt, 0);
@@ -239,7 +240,9 @@ export function damageShare(game) {
   const rows = weaponLoadout(game).filter(weapon => weapon.rank && game.damageDealt[weapon.family] > 0)
     .map(weapon => ({...weapon, name: weaponName(game, weapon.family), share: Math.round(game.damageDealt[weapon.family] / total * 100), tone: UPGRADE_META[weapon.family].color}))
     .sort((a, b) => b.share - a.share);
-  return `<section class="result-share" aria-label="무기별로 준 피해"><h2>무기별 피해</h2><div class="share-bar" aria-hidden="true">${rows.map(row => `<i style="--share:${row.share};--tone:${row.tone}"></i>`).join('')}</div><ul>${rows.map(row => `<li style="--tone:${row.tone}">${collectionArt(row.art)}<span>${row.name}</span><b>${row.share}%</b></li>`).join('')}</ul></section>`;
+  // Damage the creatures dealt each other because we stood in the right place.
+  if (game.damageDealt.lure > 0) rows.push({ name: '유인', share: Math.round(game.damageDealt.lure / total * 100), tone: '#f0a070' });
+  return `<section class="result-share" aria-label="무기별로 준 피해"><h2>무기별 피해</h2><div class="share-bar" aria-hidden="true">${rows.map(row => `<i style="--share:${row.share};--tone:${row.tone}"></i>`).join('')}</div><ul>${rows.map(row => `<li style="--tone:${row.tone}">${row.art ? collectionArt(row.art) : ''}<span>${row.name}</span><b>${row.share}%</b></li>`).join('')}</ul></section>`;
 }
 export function resultDetails(game, profile, unlocked, warning, challenges = [], discoveries = null, mastery = []) {
   const total = Object.values(game.damageDealt).reduce((sum, n) => sum + n, 0);
@@ -248,5 +251,5 @@ export function resultDetails(game, profile, unlocked, warning, challenges = [],
   <details class="battle-record"><summary>무기가 활약한 기록</summary><p class="record-line">${SIGNATURES[game.characterId].name} ${game.signature.activations}회 발동${game.signature.absorbed ? ` · 보호막으로 피해 ${Math.round(game.signature.absorbed)} 흡수` : ''}${game.inheritance ? ` · ${SPECIALIZATIONS[game.inheritance].name} 전투법으로 출발` : ''}</p><p class="record-line">받은 피해 ${Math.round(Object.values(game.damageTaken).reduce((a, b) => a + b, 0))} · 회복한 체력 ${Math.round(Object.values(game.healing).reduce((a, b) => a + b, 0))}</p>${['sword', 'ember', 'orbit'].filter(k => game.ranks[k] > 0).map(k => {
     const percent = total ? Math.round(game.damageDealt[k] / total * 100) : 0;
     return `<div class="damage-row"><span>${weaponName(game, k)}</span><b>${Math.round(game.damageDealt[k]).toLocaleString('ko-KR')} <small>(${percent}%)</small></b><i style="--share:${percent}%;--tone:${UPGRADE_META[k].color}"></i></div>`;
-  }).join('')}${game.damageDealt.relic ? `<p class="record-line">가시 심장 피해 ${Math.round(game.damageDealt.relic)}</p>` : ''}</details>`;
+  }).join('')}${game.lured.kills ? `<p class="record-line">유인해 쓰러뜨린 적 ${game.lured.kills} · 한 번에 최고 ${game.lured.best}</p>` : ''}${game.lured.open >= 1 ? `<p class="record-line">빈틈에 준 피해 ${Math.round(game.lured.open).toLocaleString('ko-KR')}</p>` : ''}${game.damageDealt.relic ? `<p class="record-line">가시 심장 피해 ${Math.round(game.damageDealt.relic)}</p>` : ''}</details>`;
 }

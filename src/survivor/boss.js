@@ -8,8 +8,8 @@ export const BOSS = {
   approachRange: 90,
   entrance: 1.4,
   windup: 1,
-  recovery: .8,
-  cooldown: 2.6,
+  recovery: 1.1,
+  cooldown: 2.4,
   chargeLength: 270,
   chargeOvershoot: 72,
   chargeWidth: 64,
@@ -18,7 +18,11 @@ export const BOSS = {
   thornDamage: 16,
   thornSpeed: 150,
   thornRadius: 8,
-  maxThorns: 96
+  maxThorns: 96,
+  quakeRadius: 62,
+  quakeDamage: 18,
+  quakeStep: .32,
+  quakeSpan: .64
 };
 export const bossChargeLength = pattern => pattern?.length ?? BOSS.chargeLength;
 export function bossAttackLabel(boss, thornsActive = false) {
@@ -28,12 +32,22 @@ export function bossAttackLabel(boss, thornsActive = false) {
   if ((!boss.pattern || boss.pattern.age >= BOSS.windup) && thornsActive &&
     !(boss.pattern?.kind === 'charge' && boss.pattern.age < BOSS.windup + BOSS.chargeDuration)) return '가시 잔류 · 탄 사이로 이동하세요';
   if (!boss.pattern) return boss.hp <= boss.maxHp / 2 ? '격노 · 다음 공격 대비' : '다음 공격 대비';
+  if (boss.pattern.kind === 'quake' && boss.pattern.age < BOSS.windup + BOSS.quakeSpan) return '내려찍기 예고 · 원 밖으로 이동하세요';
   if (boss.pattern.age >= BOSS.windup) return boss.pattern.kind === 'charge'
-    ? boss.pattern.age < BOSS.windup + BOSS.chargeDuration ? '돌진 중 · 경로에서 벗어나세요' : '돌진 후 빈틈 · 가시 공격 대비'
+    ? boss.pattern.age < BOSS.windup + BOSS.chargeDuration ? '돌진 중 · 경로에서 벗어나세요' : '돌진 후 빈틈 · 지금 공격하세요'
     : '공격 후 빈틈';
   return boss.pattern.kind === 'charge' ? '돌진 예고 · 선 옆으로 피하세요' : '가시 예고 · 탄 사이로 이동하세요';
 }
-export function updateBoss(game, boss, dt, hurt, effect) {
+// Below half health the sovereign borrows the manners of the night it rules:
+// it charges twice, leaves spores where it ran, or brings the ground down.
+export function nextPattern(game, boss) {
+  const rite = boss.enraged ? game.night?.sovereign : null;
+  if (rite === 'hunt' && boss.again) { boss.again = false; return 'charge'; }
+  const turn = boss.attackIndex++ % (rite === 'giant' ? 3 : 2);
+  if (rite === 'hunt' && turn === 0) boss.again = true;
+  return ['charge', 'thorns', 'quake'][turn];
+}
+export function updateBoss(game, boss, dt, hurt, effect, strike) {
   if (boss.entrance > 0) {
     boss.entrance = Math.max(0, boss.entrance - dt);
     return;
@@ -42,10 +56,13 @@ export function updateBoss(game, boss, dt, hurt, effect) {
   const dx = p.x - boss.x,
     dy = p.y - boss.y,
     distance = Math.hypot(dx, dy) || 1;
-  boss.enraged = boss.hp <= boss.maxHp / 2;
+  if (!boss.enraged && boss.hp <= boss.maxHp / 2) {
+    boss.enraged = true;
+    if (game.night?.sovereign) game.events.push('boss-rite');
+  }
   boss.attackClock -= dt;
   if (!boss.pattern && boss.attackClock <= 0 && distance < 430) {
-    const kind = boss.attackIndex++ % 2 === 0 ? 'charge' : 'thorns';
+    const kind = nextPattern(game, boss);
     boss.pattern = {
       kind,
       x: boss.x,
@@ -54,6 +71,11 @@ export function updateBoss(game, boss, dt, hurt, effect) {
       age: 0,
       fired: false
     };
+    if (kind === 'quake') {
+      // One circle where the player stands and one to either side of the way out.
+      const side = boss.pattern.angle + Math.PI / 2;
+      boss.pattern.spots = [0, 118, -118].map((off, i) => ({ x: p.x + Math.cos(side) * off, y: p.y + Math.sin(side) * off, at: BOSS.windup + i * BOSS.quakeStep, hit: false }));
+    }
     if(kind==='charge')boss.pattern.length=Math.min(BOSS.chargeLength,distance+BOSS.chargeOvershoot);
     game.events.push('boss-warning');
   }
@@ -68,11 +90,23 @@ export function updateBoss(game, boss, dt, hurt, effect) {
   const previousAge = pattern.age;
   pattern.age += dt;
   if (pattern.age < BOSS.windup) return;
-  if (pattern.kind === 'charge') {
+  if (pattern.kind === 'quake') {
+    pattern.fired = true;
+    for (const spot of pattern.spots) if (!spot.hit && pattern.age >= spot.at) {
+      spot.hit = true;
+      game.events.push('slam');
+      effect(game, { kind: 'slam', x: spot.x, y: spot.y, fromX: boss.x, fromY: boss.y, range: BOSS.quakeRadius, life: .38 });
+      strike?.(boss, 'quake', null, other => Math.hypot(other.x - spot.x, other.y - spot.y) <= BOSS.quakeRadius + other.radius * .7, null, spot);
+      if (Math.hypot(p.x - spot.x, p.y - spot.y) <= BOSS.quakeRadius + 12) hurt(game, BOSS.quakeDamage, 'quake', spot);
+      if (game.phase === 'ended') return;
+    }
+  } else if (pattern.kind === 'charge') {
     const progress = Math.min(1, (pattern.age - BOSS.windup) / BOSS.chargeDuration);
     boss.x = pattern.x + Math.cos(pattern.angle) * bossChargeLength(pattern) * progress;
     boss.y = pattern.y + Math.sin(pattern.angle) * bossChargeLength(pattern) * progress;
     if (previousAge < BOSS.windup + BOSS.chargeDuration && Math.hypot(p.x - boss.x, p.y - boss.y) < BOSS.chargeWidth / 2 + 12) hurt(game, BOSS.chargeDamage, 'charge', boss);
+    if (previousAge < BOSS.windup + BOSS.chargeDuration) strike?.(boss, 'charge', { x: Math.cos(pattern.angle), y: Math.sin(pattern.angle) },
+      other => Math.hypot(other.x - boss.x, other.y - boss.y) <= BOSS.chargeWidth / 2 + other.radius * .7, pattern.tally ??= { ids: [], fallen: 0 });
     if (!pattern.fired) {
       pattern.fired = true;
       game.events.push('boss-charge');
@@ -100,8 +134,10 @@ export function updateBoss(game, boss, dt, hurt, effect) {
     });
     game.events.push('boss-thorns');
   }
-  const duration = BOSS.windup + (pattern.kind === 'charge' ? BOSS.chargeDuration : 0) + BOSS.recovery;
+  const duration = BOSS.windup + (pattern.kind === 'charge' ? BOSS.chargeDuration : pattern.kind === 'quake' ? BOSS.quakeSpan : 0) + BOSS.recovery;
   if (pattern.age >= duration) {
+    if (pattern.kind === 'charge' && boss.enraged && game.night?.sovereign === 'spore') for (const part of [.2, .6, 1])
+      game.spores.push({ x: pattern.x + Math.cos(pattern.angle) * bossChargeLength(pattern) * part, y: pattern.y + Math.sin(pattern.angle) * bossChargeLength(pattern) * part, age: 0, royal: true });
     boss.pattern = null;
     // A sidestep opens a short attack window, then a fresh, fully warned aim.
     // The longer rest belongs to the end of the whole charge/thorn pair.

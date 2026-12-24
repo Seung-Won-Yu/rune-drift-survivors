@@ -33,6 +33,16 @@ export function spawnOpening(game, spawn) {
   }
 }
 
+export const CHAMPION_STAGE = 20;
+// Stragglers beyond the spawn ring are out of sight; only they give up a place.
+function makeRoom(game, allowed) {
+  const spare = game.enemies.length - allowed;
+  if (spare <= 0) return;
+  const away = e => Math.hypot(e.x - game.player.x, e.y - game.player.y);
+  const gone = new Set(game.enemies.filter(e => !e.elite && !e.boss && !e.hunt && !e.slam && !e.wisp && away(e) > game.spawnRadius)
+    .sort((a, b) => away(b) - away(a)).slice(0, spare));
+  if (gone.size === spare) game.enemies = game.enemies.filter(e => !gone.has(e));
+}
 export function updateSwarms(game, dt, spawn, limit) {
   const state = game.swarms;
   if (game.bossSpawned) { for (const e of game.enemies) e.march = null; state.pending = state.active = null; state.harvestUntil = 0; return; }
@@ -41,8 +51,11 @@ export function updateSwarms(game, dt, spawn, limit) {
   if (state.active && game.time >= state.active.until) { state.missed++; state.active = null; }
   if (!state.pending || state.active) return;
   if (game.time > state.pending.at + 12) { state.pending = null; return; }
-  // Never crowd a champion or replace living enemies to manufacture a wave.
-  if (game.enemies.some(e => e.champion && e.hp > 0) || game.championBreatherUntil > game.time || limit - game.enemies.length < state.pending.count) return;
+  // A champion gets its own stage first, but one left alive cannot hold back
+  // the rest of the night: the next pack comes and becomes a weapon against it.
+  if (game.enemies.some(e => e.champion && e.hp > 0 && game.time - (e.bornAt ?? game.time) < CHAMPION_STAGE) || game.championBreatherUntil > game.time) return;
+  makeRoom(game, limit - state.pending.count);
+  if (limit - game.enemies.length < state.pending.count) return;
   const { at, count, speed, type = 0, march: marching = false, pace = MARCH_SPEED, step } = state.pending;
   const rolledAngle = game.flowRng() * Math.PI * 2;
   const moving = Math.hypot(game.player.moveX ?? 0, game.player.moveY ?? 0) > .05;

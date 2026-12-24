@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { BOSS } from '../src/survivor/boss.js';
 
 const pageErrors=new WeakMap();
 test.afterEach(async({page})=>{expect(pageErrors.get(page)??[], 'browser runtime errors').toEqual([]);});
@@ -329,7 +330,7 @@ for(const viewport of [{width:1280,height:720},{width:390,height:844},{width:320
     await page.evaluate(()=>localStorage.setItem('ash-profile-v1',JSON.stringify({version:1,selected:'grove',bestTime:300,totalKills:500,wins:1,altarRuns:1,buildDiscoveries:['sweep','wildfire'],discoveries:['dawn'],keepsake:'crown'})));
     await reload(page);
     const before=await snapshot(page), stat=key=>page.locator(`[data-departure-stat="${key}"]`);
-    for(const [id,hp,speed] of [['ash',115,160],['ember',100,176],['grove',140,148]]) {
+    for(const [id,hp,speed] of [['ash',115,160],['ember',110,176],['grove',140,148]]) {
       await page.locator(`[data-character="${id}"]`).click();
       await expect(stat('hp')).toHaveText(String(hp));await expect(stat('speed')).toHaveText(String(speed));
       await expect(page.locator('.departure-stats')).toBeInViewport({ratio:1});
@@ -1237,7 +1238,7 @@ test('earned companions, selection and journey records survive reload without du
   expect((await snapshot(page)).profile.runs).toBe(1);
   await page.screenshot({path:'output/playwright/survivor/companions-desktop.png',animations:'disabled'});
   await page.getByRole('button',{name:'숲에 들어가기'}).click();
-  const fresh=await snapshot(page);expect(fresh.characterId).toBe('ember');expect(fresh.player.hp).toBe(85);expect(fresh.ranks.sword).toBe(0);expect(fresh.ranks.ember).toBe(1);
+  const fresh=await snapshot(page);expect(fresh.characterId).toBe('ember');expect(fresh.player.hp).toBe(95);expect(fresh.ranks.sword).toBe(0);expect(fresh.ranks.ember).toBe(1);
   await expect(page.locator('#hero-name')).toHaveText('불씨술사');
 });
 
@@ -1313,6 +1314,8 @@ for (const heldImage of ['forest-ground-v1','hero-ash-motion-v1','hound-motion-v
 test('short landscape keeps combat return and reroll controls visible without scrolling', async ({page}) => {
   await page.setViewportSize({width:740,height:360});
   const inside = async selector => {
+    // Measured once the panel has settled: mid-entrance a 44px button reads 43.99998.
+    await page.locator(selector).evaluate(() => Promise.all(document.getAnimations().filter(a => a.effect.getComputedTiming().endTime !== Infinity).map(a => a.finished.catch(() => {}))));
     const box = await page.locator(selector).boundingBox();
     expect(box.y).toBeGreaterThanOrEqual(0);
     expect(box.y + box.height).toBeLessThanOrEqual(360);
@@ -2869,7 +2872,7 @@ for(const viewport of [{width:1280,height:720},{width:320,height:568},{width:740
  test(`boss pair shows a recovery cue then re-aims a fully warned thorn followup at ${viewport.width}`,async({page})=>{
   await page.setViewportSize(viewport);if(viewport.width===740)await page.emulateMedia({reducedMotion:'reduce'});
   await scenario(page,'boss');await page.keyboard.down('s');await page.waitForTimeout(900);await page.keyboard.up('s');
-  await expect(page.locator('#boss-caption')).toContainText('돌진 후 빈틈 · 가시 공격 대비');
+  await expect(page.locator('#boss-caption')).toContainText('돌진 후 빈틈 · 지금 공격하세요');
   await page.keyboard.press('Escape');const recovery=await snapshot(page);
   expect(recovery.boss.pattern.kind).toBe('charge');expect(recovery.boss.pattern.age).toBeGreaterThanOrEqual(1.65);
   await page.waitForTimeout(80);expect((await snapshot(page)).boss.pattern).toEqual(recovery.boss.pattern);
@@ -2877,8 +2880,8 @@ for(const viewport of [{width:1280,height:720},{width:320,height:568},{width:740
   await expect.poll(async()=>(await snapshot(page)).boss.pattern?.kind,{intervals:[30],timeout:1500}).toBe('thorns');
   await expect(page.locator('#boss-caption')).toContainText('가시 예고');
   await page.keyboard.press('Escape');const followup=await snapshot(page);
-  // Subtracting accumulated simulation times can put exactly 1s just above 1.
-  expect(followup.time-recovery.time).toBeLessThanOrEqual(1 + 1e-9);expect(followup.boss.pattern.age).toBeLessThan(1);
+  // The rest after a charge, then a fifth of a second before the thorns are aimed.
+  expect(followup.time-recovery.time).toBeLessThanOrEqual(BOSS.recovery + .2 + 1e-9);expect(followup.boss.pattern.age).toBeLessThan(1);
   expect(Math.abs(followup.boss.pattern.angle-recovery.boss.pattern.angle)).toBeGreaterThan(.5);
   expect(followup.thorns).toBe(0);
   expect(await page.evaluate(()=>({x:document.documentElement.scrollWidth-innerWidth,y:document.documentElement.scrollHeight-innerHeight}))).toEqual({x:0,y:0});
@@ -3102,3 +3105,44 @@ test('finishing a run names the next night and going again enters it',async({pag
   await page.locator('#restart-game').click();
   await expect.poll(async()=>(await snapshot(page)).night).toBe('spore');
 });
+
+const overflow=page=>page.evaluate(()=>({x:document.documentElement.scrollWidth-innerWidth,y:document.documentElement.scrollHeight-innerHeight}));
+// How much of the field is painted in the gold that only an opening wears.
+const goldPaint=page=>page.evaluate(()=>{const c=document.querySelector('canvas'),d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let n=0;for(let i=0;i<d.length;i+=4)if(Math.abs(d[i]-255)<10&&Math.abs(d[i+1]-211)<12&&Math.abs(d[i+2]-119)<16)n++;return n;});
+for(const viewport of [{width:1280,height:720},{width:390,height:844},{width:740,height:360}]){
+  test(`a baited slam fells the crowd, says so once and leaves its giant open at ${viewport.width}`,async({page})=>{
+    await page.setViewportSize(viewport);if(viewport.width===740)await page.emulateMedia({reducedMotion:'reduce'});
+    await scenario(page,'lure');
+    await expect.poll(async()=>(await snapshot(page)).lured.kills).toBe(9);
+    await expect(page.locator('#notice')).toContainText('적의 공격에는 다른 적도 맞아요');
+    const after=await snapshot(page);expect(after.player.hp).toBe(after.player.maxHp);expect(after.kills).toBe(9);expect(after.lured.best).toBe(9);
+    expect(await overflow(page)).toEqual({x:0,y:0});
+    await page.screenshot({path:`output/playwright/survivor/lure-${viewport.width}.png`});
+  });
+  test(`openings wear a gold ring that closes when the moment is over at ${viewport.width}`,async({page})=>{
+    await page.setViewportSize(viewport);if(viewport.width===740)await page.emulateMedia({reducedMotion:'reduce'});
+    await scenario(page,'openings');await expect.poll(()=>goldPaint(page)).toBeGreaterThan(120);
+    await page.screenshot({path:`output/playwright/survivor/openings-${viewport.width}.png`});
+    await expect.poll(()=>goldPaint(page),{timeout:6000}).toBeLessThan(40);
+  });
+  test(`the sovereign of the giants' night warns before it brings the ground down at ${viewport.width}`,async({page})=>{
+    await page.setViewportSize(viewport);await scenario(page,'quake');
+    await expect(page.locator('#boss-caption')).toContainText('내려찍기 예고');
+    await expect.poll(async()=>(await snapshot(page)).boss.pattern?.kind).toBe('quake');
+    const warned=await snapshot(page);expect(warned.damageTaken.quake).toBe(0);expect(warned.boss.pattern.spots).toHaveLength(3);
+    await page.screenshot({path:`output/playwright/survivor/quake-${viewport.width}.png`});expect(await overflow(page)).toEqual({x:0,y:0});
+  });
+  test(`a lantern mushroom announces itself and freezes with the rest of the forest at ${viewport.width}`,async({page})=>{
+    await page.setViewportSize(viewport);await scenario(page,'wisp');
+    await expect.poll(async()=>(await snapshot(page)).wisps).toBe(1);
+    await expect(page.locator('#notice')).toContainText('등불 버섯 발견');
+    await page.screenshot({path:`output/playwright/survivor/wisp-${viewport.width}.png`});expect(await overflow(page)).toEqual({x:0,y:0});
+  });
+  test(`the result counts what was lured and what fell into an opening at ${viewport.width}`,async({page})=>{
+    await page.setViewportSize(viewport);await scenario(page,'lured-result');
+    await expect(page.locator('.result-share')).toContainText('유인');await expect(page.locator('.result-share li').last()).toContainText('20%');
+    await page.locator('.battle-record summary').click();
+    await expect(page.locator('.battle-record')).toContainText('유인해 쓰러뜨린 적 14 · 한 번에 최고 6');
+    await expect(page.locator('.battle-record')).toContainText('빈틈에 준 피해 820');expect(await overflow(page)).toEqual({x:0,y:0});
+  });
+}

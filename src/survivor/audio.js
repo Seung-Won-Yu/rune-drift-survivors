@@ -1,5 +1,5 @@
 import { createMusic } from './music.js';
-const IMPORTANT = ['hurt', 'guard-block', 'boss-arrival', 'boss-warning', 'boss-charge', 'boss-thorns', 'boss-defeated', 'elite-break', 'crowd-break', 'evolve', 'signature-ash', 'signature-ember', 'signature-grove', 'burst', 'level', 'heal', 'choose', 'slam', 'warning', 'elite'];
+const IMPORTANT = ['hurt', 'guard-block', 'boss-arrival', 'boss-warning', 'boss-charge', 'boss-thorns', 'boss-defeated', 'elite-break', 'crowd-break', 'evolve', 'wisp-caught', 'lure', 'signature-ash', 'signature-ember', 'signature-grove', 'burst', 'level', 'heal', 'choose', 'slam', 'warning', 'elite', 'boss-rite', 'wisp'];
 const IMPACTS = ['blade-impact', 'ember-impact', 'rune-hit', 'pulse'];
 
 export function selectAudioEvents(events) {
@@ -10,7 +10,7 @@ export function selectAudioEvents(events) {
   if (important === 'hurt' || important === 'elite-break' || important === 'crowd-break') return [important];
   if (important) return impact ? [important, impact] : [important];
   if (impact) return [impact];
-  const other = ['fire-spread', 'ember-shot', 'swing', 'xp', 'kill'].find(has);
+  const other = ['scatter', 'fire-spread', 'ember-shot', 'swing', 'xp', 'kill'].find(has);
   return other ? [other] : [];
 }
 
@@ -99,7 +99,7 @@ export function createAudio() {
     const lane = event === 'xp' ? 'pickup' : IMPACTS.includes(event) ? 'impact' : IMPORTANT.includes(event) ? 'important' : 'background';
     // A short foreground window separates being hit from dealing damage in a crowd.
     if (event !== 'hurt' && lane !== 'important' && now < dangerUntil) return;
-    const cooldown = lane === 'impact' ? .085 : event === 'xp' ? .055 : event === 'kill' ? .16 : .06;
+    const cooldown = lane === 'impact' ? .085 : event === 'xp' ? .055 : event === 'kill' || event === 'lure' ? .16 : .06;
     if ((event !== 'hurt' && now - (lastLane.get(lane) ?? -1) < (lane === 'impact' ? .085 : .045)) || now - (lastEvent.get(event) ?? -1) < cooldown) return;
     lastLane.set(lane, now);
     lastEvent.set(event, now);
@@ -119,6 +119,16 @@ export function createAudio() {
       note(92, 28, 'sine', now, 1.1, .12); transient(now, .2, .09, 240);
       note(110, 104, 'triangle', now + .5, 1.6, .045); note(156, 147, 'triangle', now + .56, 1.5, .03); note(55, 52, 'sine', now + .5, 1.7, .06);
       note(70, 30, 'sine', now + 1.4, .9, .11); transient(now + 1.4, .18, .08, 380);
+    } else if (event === 'lure') {
+      // Wood on bone: a creature struck by its own kind.
+      note(88, 30, 'triangle', now, .24, .06); transient(now, .09, .085, 520);
+      note(196, 98, 'sine', now + .03, .14, .024);
+    } else if (event === 'scatter') {
+      transient(now, .16, .03, 3200); note(520, 260, 'sine', now, .12, .01);
+    } else if (event === 'wisp') {
+      [0, 4, 9].forEach((step, i) => note(880 * 2 ** (step / 12), 890 * 2 ** (step / 12), 'sine', now + i * .09, .22, .016));
+    } else if (event === 'boss-rite') {
+      note(104, 46, 'triangle', now, .7, .06); note(147, 139, 'sine', now + .08, .8, .03); transient(now, .16, .07, 300);
     } else if (event === 'burst') {
       transient(now,.09,.035,1400);
       note(180,420,'triangle',now,.1,.025);
@@ -160,8 +170,8 @@ export function createAudio() {
       note(780, 735, 'sine', now + .03, .18, .012);
       note(120, 60, 'triangle', now, .065, .026);
       if (evolved) note(1040, 880, 'sine', now, .2, .012);
-    } else if (event === 'heal' || event === 'level' || event === 'evolve' || event === 'boss-defeated') {
-      const base = event === 'heal' ? 440 : event === 'boss-defeated' ? 330 : 550;
+    } else if (event === 'heal' || event === 'level' || event === 'evolve' || event === 'wisp-caught' || event === 'boss-defeated') {
+      const base = event === 'heal' ? 440 : event === 'boss-defeated' ? 330 : event === 'wisp-caught' ? 740 : 550;
       [1, 1.25, 1.5].forEach((ratio, i) => note(base * ratio, base * ratio, 'sine', now + i * .07, .2, .023));
     } else {
       const hz = {

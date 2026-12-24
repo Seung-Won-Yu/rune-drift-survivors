@@ -24,7 +24,7 @@ import { createGame, startGame, updateGame, chooseUpgrade, rerollUpgrades, pause
 import { loadArt, prepareArt, createRenderer } from './render.js';
 import { isUnlocked } from './characters.js';
 import { loadProfile, saveProfile, recordRun } from './profile.js';
-import { nightFor } from './nights.js';
+import { nightFor, SOVEREIGN_RITES } from './nights.js';
 import { campScreen, CAMP_TITLES } from './camp.js';
 import { codexScreen, CODEX_GROUPS, codexEntries } from './codex.js';
 import { selectAudioEvents } from './audio.js';
@@ -648,10 +648,16 @@ function tick(now) {
     if (events.has('elite-break')) hud.notice('정예 격파 · 체력 +15 · 주변 경험치가 모여요');
     else if (events.has('swarm-cleared')) hud.notice('무리 돌파 · 경험치가 모여요 · 다음 전투를 준비하세요');
     else if (events.has('swarm-arrival') && !events.has('elite') && !events.has('boss-arrival')) hud.notice(game.night.arrival ?? (game.swarms.active?.marching ? '대열이 길을 가로막아요 · 틈으로 피하거나 공격으로 뚫으세요' : '무리가 몰려와요 · 빈 쪽으로 피하거나 한꺼번에 베어내세요'));
+    if (events.has('wisp')) hud.notice('등불 버섯 발견 · 달아나기 전에 처치하면 경험치가 많아요', true);
+    else if (events.has('wisp-caught')) hud.notice('등불 버섯 처치 · 경험치가 모여요');
+    else if (events.has('wisp-gone')) hud.notice('등불 버섯이 숲으로 사라졌어요');
+    if (events.has('boss-rite')) hud.notice(SOVEREIGN_RITES[game.night.sovereign], true);
     if (events.has('learn-spore')) hud.notice('버섯의 포자 · 점선 원이 차오르면 밖으로 이동하세요');
     else if (events.has('learn-hound')) hud.notice('사냥개 준비 · 옆으로 피하거나 몸을 향해 돌파해 끊으세요');
     else if (events.has('learn-giant')) hud.notice('거인 준비 · 원 밖으로 피하거나 몸을 향해 돌파해 끊으세요');
-    if (events.has('interrupt') && !events.has('boss-arrival') && !events.has('elite-break')) hud.notice('공격 끊음 · 일반 적의 준비를 돌파로 끊었어요');
+    else if (events.has('learn-lure')) hud.notice('적의 공격에는 다른 적도 맞아요 · 적들 사이로 유인해 보세요', true);
+    else if (events.has('learn-opening')) hud.notice('빈틈 · 금빛 고리가 있는 적은 피해를 더 받아요', true);
+    if (events.has('interrupt') && !events.has('boss-arrival') && !events.has('elite-break')) hud.notice('공격 끊음 · 빈틈이 생기고 돌파가 더 빨리 돌아와요');
     if (events.has('signature-blocked')) hud.notice('고유기 충전 유지 · 투사체가 지나간 뒤 다시 발동하세요');
     if (events.has('relic-ready')) events.add('evolve');
     for (const event of selectAudioEvents(events)) tone(event);

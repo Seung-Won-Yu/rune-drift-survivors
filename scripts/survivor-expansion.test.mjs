@@ -1,3 +1,4 @@
+import { BARK } from '../src/survivor/openings.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGame, startGame, stats, spawnEnemy, updateGame, chooseUpgrade, draftUpgrades } from '../src/survivor/game.js';
@@ -194,12 +195,12 @@ test('briar retaliates once per cooldown and never resurrects lethal contact', (
     g.player.hp = hp;
     const e = enemy(g, 0);
     frames(g, 1);
-    assert.equal(g.damageDealt.relic, hp === 1 ? 0 : 35);
+    assert.equal(g.damageDealt.relic, hp === 1 ? 0 : 35 * BARK);
     if (hp === 1) assert.equal(g.phase, 'ended');else {
       g.player.invincible = 0;
       e.x = e.y = 0;
       frames(g, 1);
-      assert.equal(g.damageDealt.relic, 35);
+      assert.equal(g.damageDealt.relic, 35 * BARK);
     }
   }
   assert.equal(Object.keys(RELICS).length, 6);
