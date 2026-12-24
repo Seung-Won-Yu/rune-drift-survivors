@@ -1,0 +1,302 @@
+/* Shared ground: lettering, colours, buttons, panels and motion. */
+@font-face { font-family: 'Ash Journal'; src: url('/fonts/ash-journal-700.woff2') format('woff2'); font-style: normal; font-weight: 700; font-display: swap; }
+@font-face { font-family: 'Ash Interface'; src: url('/fonts/ash-interface-variable.woff2') format('woff2'); font-style: normal; font-weight: 100 900; font-display: swap; }
+@font-face { font-family: 'Ash Interface Extra'; src: url('/fonts/ash-interface-extra.woff2') format('woff2'); font-style: normal; font-weight: 400 900; font-display: swap; }
+* { box-sizing: border-box; }
+html, body { width: 100%; height: 100%; margin: 0; }
+html { color-scheme: dark; -webkit-tap-highlight-color: transparent; }
+button, summary, label, select { touch-action: manipulation; }
+body { margin: 0; overflow: hidden; background: #06100e; }
+button { color: inherit; font: inherit; cursor: pointer; }
+::selection { color: #06100e; background: #75ddd2; }
+button:focus-visible { outline: 3px solid #ffe5b3; outline-offset: 4px; }
+[hidden] { display: none !important; }
+.health-meta > div { flex: 1; }
+.meter { border-radius: 2px; overflow: hidden; }
+.meter i { display: block; height: 100%; width: 0; transition: width 130ms linear; }
+.health i { width: 100%; position: absolute; inset: 0 auto 0 0; z-index: 1; transition: none; }
+.health { position: relative; }
+.icon-button svg { width: 20px; height: 20px; }
+.panel {
+  width: min(780px,100%);
+  max-height: 100%;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  position: relative;
+  padding: 36px;
+  animation: panel-in .22s ease-out;
+}
+.eyebrow { line-height: 1; font-weight: 800; letter-spacing: .2em; margin: 0 0 13px; }
+.panel h1 { font-size: clamp(26px,4vw,42px); margin: 0 0 13px; }
+.panel-lead { font-size: 14px; margin: 0; max-width: 420px; }
+.primary, .secondary { padding: 13px 20px; font-size: 14px; font-weight: 750; }
+.panel-actions { display: flex; gap: 10px; margin-top: 25px; }
+.panel-actions > .primary { flex: 1; }
+.controls-note { text-align: center; line-height: 1.8; }
+.controls-note kbd { font-family: inherit; color: #d2deca; padding: 2px 5px; border: 1px solid #8a9f7b4a; border-radius: 3px; margin: 0 2px; }
+.panel.is-compact { max-width: 480px; }
+.panel.is-compact h1 { word-break: keep-all; text-wrap: balance; }
+@media (max-width: 680px) {
+  .panel h1 { font-size: 32px; }
+  .panel-lead { font-size: 12px; }
+  .panel-actions { margin-top: 20px; }
+}
+@media (max-height: 570px) and (orientation: landscape) {
+  .panel { padding: 20px 28px; }
+  .panel-actions { margin-top: 15px; }
+}
+@media (max-width: 360px) {
+  .health-meta { flex-wrap: wrap; }
+  .panel h1 { font-size: 27px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
+.camp-records, .battle-record { margin-top: 18px; border-top: 1px solid var(--line); font-size: 12px; }
+.camp-records summary, .battle-record summary { cursor: pointer; padding: 16px 0; min-height: 44px; box-sizing: border-box; }
+.next-goal { border-left: 2px solid #bba17277; padding: 7px 10px; background: #081c1460; margin: 12px 0 0; }
+.discoveries { display: flex; flex-wrap: wrap; gap: 6px; }
+.discoveries span { font-size: 10px; border: 1px dashed #9baa9140; padding: 6px; border-radius: 4px; }
+.discoveries .found { border-style: solid; }
+.run-history { list-style: none; padding: 0; margin: 14px 0 0; }
+.run-history li { display: flex; justify-content: space-between; gap: 10px; padding: 8px 0; border-top: 1px solid #b9c3a21a; color: #b9c9b6; }
+.run-history li > span:last-child { white-space: nowrap; color: #d3c6a8; }
+@media (max-width: 680px) {
+  .panel-actions .secondary { white-space: nowrap; }
+}
+.hero-art, .companion-art { background-size: 100% 100%; }
+/* Camp and journey records share the combat palette and work in a scrollable dialog. */
+.hero-art { background-repeat: no-repeat; background-position: 0 0; height: auto; aspect-ratio: var(--portrait-ratio); justify-self: center; }
+@media (max-width: 680px) {
+  .hero-art { margin-left: 0; }
+}
+.reward-preview-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); text-align: left; }
+.experiment-plan, .next-experiment, .run-discoveries { text-align: left; border-radius: 10px; }
+.experiment-plan > small, .next-experiment > small { display: block; line-height: 1.6; margin-bottom: 6px; }
+@media (max-width: 680px) {
+  .reward-preview-list { grid-template-columns: 1fr; }
+}
+.journal-heading h2 { margin: 0; }
+.journal-heading > p { margin: 6px 0 0; }
+.collection-illustration { display: block; filter: drop-shadow(0 3px 2px #061b1855); }
+.collection-illustration.is-silhouette { filter: none; opacity: .8; }
+.collection-illustration.is-silhouette [fill] { fill: #65765d; }
+.forest-crest { flex-shrink: 0; }
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  place-items: center;
+  overflow: hidden;
+  align-items: safe center;
+  padding: 28px;
+  background: #071916b8;
+  backdrop-filter: blur(7px);
+}
+.overlay[data-screen='prepare']::before,
+.overlay[data-screen='codex']::before {
+  content: '';
+  position: absolute;
+  inset: 14px;
+  border: 1px solid #e5c58832;
+  pointer-events: none;
+}
+.panel { --gold: #88602f; border: 1px solid #a6966e; border-radius: 3px; scrollbar-color: #9d947a66 transparent; }
+.panel::before { content: ""; position: absolute; top: 0; width: 48px; height: 4px; left: 36px; background: #816640; }
+.panel h1, .panel h2, .camp-stage-caption strong, .upgrade-card > strong, .codex-card > strong { font-weight: 700; letter-spacing: -.045em; }
+.panel h1 { line-height: 1.4; }
+.panel.is-loading { width: min(480px,100%); text-align: center; }
+.panel button:focus-visible { outline: 3px solid #b96b24; outline-offset: 3px; }
+.primary {
+  width: 100%;
+  min-height: 52px;
+  border: 1px solid #ae8d4b;
+  border-radius: 2px;
+  letter-spacing: .02em;
+  transition: background .15s, box-shadow .15s, transform .15s;
+}
+.primary:active { transform: translateY(2px); }
+.panel .secondary:hover:not(:disabled) { background: #d8cfb3; border-color: #7f865c; }
+.panel .secondary[aria-pressed='true'] { color: #243b2b; }
+.health-meta { align-items: center; margin-bottom: 9px; gap: 9px; }
+.icon-button { display: grid; place-items: center; box-shadow: inset 0 0 0 3px #24433460; }
+@media (max-width: 1000px) {
+  .overlay { padding: 22px; }
+}
+@media (max-width: 680px) {
+  .overlay { align-items: safe center; padding: 12px; }
+  .overlay[data-screen='prepare']::before, .overlay[data-screen='codex']::before { inset: 6px; }
+  .panel { padding: 22px 18px; border-radius: 2px; }
+}
+@media (max-height: 570px) and (orientation: landscape) {
+  .overlay { align-items: start; padding: 10px 18px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .primary:active, .upgrade-card:hover, .camp-controls .companion-card:hover:not(:disabled) { transform: none; }
+}
+.is-camp .camp-tabs button:focus-visible, .is-camp .codex-door:focus-visible, .companion-roster button:focus-visible { outline-color: #f4d491; }
+.field-section-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.field-section-heading h2 { margin: 0; }
+.rank-marks { display: flex; gap: 4px; margin-top: 14px; }
+.rank-marks i { height: 4px; flex: 1; }
+.reduce-motion *,
+.reduce-motion *::before,
+.reduce-motion *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
+@media (max-width: 680px) {
+  .field-section-heading > span { display: none; }
+}
+.combat-messages { display: grid; justify-self: end; }
+@media (max-height: 570px) and (orientation: landscape) {
+  .health-meta { margin-bottom: 6px; }
+}
+.earned-tokens li { min-width: 0; white-space: normal; animation: reward-arrive .28s ease-out backwards; animation-delay: var(--reveal); }
+.earned-tokens small { display: block; }
+.earned-tokens li > strong { display: block; color: #36503b; font-size: 12px; line-height: 1.6; }
+.earned-tokens strong span { white-space: nowrap; color: #6b624a; font-size: 10px; font-weight: 400; }
+@media (max-width: 680px) {
+  .earned-tokens li > strong { font-size: 11px; }
+}
+.earned-rewards { list-style: none; margin: 12px 0 0; padding: 0; }
+.earned-rewards li + li { border-top: 1px solid #a3936440; }
+.earned-reward {
+  display: grid;
+  grid-template-columns: 40px minmax(0,1fr) auto;
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+  min-height: 72px;
+  padding: 12px 4px;
+  border: 0;
+  border-radius: 2px;
+  background: none;
+  color: var(--paper-ink);
+  text-align: left;
+}
+.earned-reward:is(:hover,:focus-visible) { background: #d0d5b655; }
+.earned-reward:focus-visible { outline: 2px solid #53704c; outline-offset: -2px; }
+.earned-reward-art { display: grid; place-items: center; }
+.earned-reward-art > svg { width: 36px; height: 36px; }
+.earned-reward-copy { display: grid; gap: 3px; min-width: 0; }
+.earned-reward-copy small { color: #68694c; font-size: 9px; }
+.earned-reward-copy strong { color: #314f3e; font-size: 13px; font-weight: 650; }
+.earned-reward-copy > span { color: #626549; font-size: 10px; line-height: 1.6; overflow-wrap: anywhere; }
+.earned-reward-link { color: #466148; font-size: 10px; white-space: nowrap; }
+@media (max-width: 680px) {
+  .earned-reward { grid-template-columns: 32px minmax(0,1fr) auto; gap: 8px; padding-block: 10px; }
+  .earned-reward-art > svg { width: 30px; height: 30px; }
+  .earned-reward-copy strong { font-size: 12px; }
+}
+button, select, input { font-family: var(--ui-font); }
+.collection-reward-hint { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0 0 12px; color: var(--ui-muted); }
+.collection-reward-hint strong { color: var(--ui-cold); }
+@media (max-width: 680px) {
+  .collection-reward-hint { margin-bottom: 8px; }
+}
+.panel .eyebrow { font-weight: 650; letter-spacing: .06em; font-size: 11px; color: var(--ui-cold); }
+.panel .secondary { border: 1px solid #9b97706b; border-radius: 2px; color: var(--ui-ink); background: #24394b; border-color: var(--ui-rim); }
+.panel .primary {
+  color: #23313f;
+  background: var(--ui-amber);
+  border-color: #ffe1a3;
+  box-shadow: 0 3px #956939;
+  font-family: var(--ui-font);
+  font-weight: 850;
+}
+.panel .primary:hover { background: #ffd694; }
+.panel .secondary:hover { background: #354f62; }
+.panel .controls-note kbd { color: var(--ui-muted); border-color: var(--ui-rim); }
+.panel .field-section-heading :is(h2,span) { color: var(--ui-muted); }
+.panel .rank-marks i { background: #839faf30; }
+.panel .rank-marks .is-filled { background: var(--ui-amber); }
+/* Field decisions belong to the fight. Paper remains the camp's journal. */
+:root {
+  --ink: #f3ead5;
+  --muted: #bac7b9;
+  --panel: #16261ef2;
+  --line: #bdc4a52b;
+  --gold: #e9bd78;
+  --mint: #91d9ba;
+  color: var(--ink);
+  background: #253d2d;
+  font-synthesis: none;
+  font-variant-numeric: tabular-nums;
+  text-rendering: geometricPrecision;
+  --pine: #102b28;
+  --brass: #a07942;
+  --run-danger: #ffc0a2;
+  --run-space: 16px;
+  --display: 'Ash Interface','Ash Interface Extra','Apple SD Gothic Neo',system-ui,sans-serif;
+  --ui-font: 'Ash Interface','Ash Interface Extra','Apple SD Gothic Neo',system-ui,sans-serif;
+  --ui-ink: #f2ede1;
+  --ui-muted: #bec8d0;
+  --ui-faint: #8fa4b4;
+  --ui-panel: #111f2ded;
+  --ui-raised: #203243;
+  --ui-rim: #7d9aaf55;
+  --ui-amber: #f1bf71;
+  --ui-cold: #9cd9d2;
+  --ui-shadow: #07101ae6;
+  --paper: #152331;
+  --paper-ink: var(--ui-ink);
+  --paper-muted: var(--ui-muted);
+  --paper-note: var(--ui-muted);
+  --run-ink: var(--ui-ink);
+  --run-muted: var(--ui-muted);
+  --run-surface: #152331;
+  --run-raised: var(--ui-raised);
+  --run-edge: var(--ui-rim);
+  --run-gold: var(--ui-amber);
+  --run-mint: var(--ui-cold);
+  font-family: var(--ui-font);
+  --edge: 28px;
+  --night-glass: #0b1723d9;
+  --night-line: #a9c4d526;
+  --night-shade: 0 1px 2px #050b12, 0 0 12px #050b12b3;
+  --xp-from: #58b7e6;
+  --xp-to: #a9ecff;
+}
+@media (max-width: 680px), (max-height: 570px) {
+  :root { --edge: 16px; }
+}
+.hud-shell, .panel, .app-settings, .branch-preview { word-break: keep-all; overflow-wrap: anywhere; }
+[data-quiet-focus]:focus-visible { outline: none !important; }
+/* The same outpost, seen after the run: night when you fell, first light when you won. */
+.overlay[data-screen='ended'] {
+  padding: max(var(--edge), env(safe-area-inset-top)) max(var(--edge), env(safe-area-inset-right)) max(var(--edge), env(safe-area-inset-bottom)) max(var(--edge), env(safe-area-inset-left));
+  background: linear-gradient(90deg, #07111be0, #07111b40 60%, #07111b99), linear-gradient(0deg, #07111bf2, #07111b00 60%), url('/art/survivor/forest-outpost-v1.webp') 42% 52% / cover;
+  backdrop-filter: none;
+}
+.overlay[data-screen='ended']:has([data-outcome='defeat']) { background-blend-mode: normal, normal, luminosity; background-color: #14283a; }
+.overlay[data-screen='ended']:is(:has([data-outcome='victory']), :has([data-outcome='survived'])) {
+  background: linear-gradient(90deg, #0b1420d9, #2a1c1a33 55%, #0b142099), linear-gradient(0deg, #0b1420f2, #0b142000 58%), radial-gradient(ellipse 70% 60% at 48% 34%, #ffbf73a6, #e8795a4d 45%, #0000 75%), url('/art/survivor/forest-outpost-v1.webp') 42% 52% / cover;
+}
+@media (max-height: 570px) and (orientation: landscape) {
+  .overlay[data-screen='ended'] { padding-block: 12px; }
+}
+.panel .field-section-heading { margin: 0 0 12px; }
+.panel .field-section-heading h2 { color: var(--ui-ink); font: 800 16px/1.4 var(--ui-font); }
+.panel .field-section-heading span { font: 500 12px/1.5 var(--ui-font); }
+.panel .reward-preview-list { gap: 12px; margin: 16px 0 0; }
+.panel .reward-preview-list article { padding: 16px; border: 0; border-top: 2px solid var(--tone); border-radius: 14px; background: #1b2d3c; }
+.panel .reward-preview-list strong { color: var(--ui-ink); font: 850 17px/1.4 var(--ui-font); }
+.panel .reward-preview-list p { margin: 4px 0 0; color: var(--ui-ink); font: 600 13px/1.6 var(--ui-font); }
+.is-codex .codex-progress, .is-codex .codex-progress > p, .collection-reward-hint { font: 500 13px/1.5 var(--ui-font); }
+@media (max-width: 680px) {
+  .panel .reward-preview-list { gap: 8px; margin-top: 12px; }
+  .panel .reward-preview-list article { padding: 12px 14px; }
+}
+@keyframes panel-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes camp-breath { 0%,100% { transform: translateY(0) scaleY(1); } 50% { transform: translateY(-2px) scaleY(1.012); } }
+@keyframes companion-arrival { from { opacity: 0; transform: translateX(-5px); } to { opacity: 1; transform: none; } }
+@keyframes reward-arrive { from { opacity: .3; transform: translateY(5px); } to { opacity: 1; transform: none; } }
+@keyframes card-arrive { from { opacity: 0; transform: translateY(18px) scale(.97); } }
+@keyframes hero-return { from { opacity: 0; transform: translateX(24px); } }
+@keyframes stat-land { from { opacity: 0; transform: translateY(12px) scale(.9); } }

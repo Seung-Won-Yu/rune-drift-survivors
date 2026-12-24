@@ -1,12 +1,13 @@
-import './style.css';
-import './folio.css';
-import './journey-ui.css';
-import './combat-ui.css';
-import './choice-ui.css';
-import './journey-finish.css';
+// Shared ground first, then one sheet per screen.
+import './base.css';
+import './shell.css';
+import './camp.css';
+import './codex.css';
+import './hud.css';
+import './choice.css';
 import './branch-preview.css';
-import './app-shell.css';
-import './night.css';
+import './pause.css';
+import './result.css';
 import { choiceReceipt } from './choice-feedback.js';
 import { openBranchPreview } from './branch-preview.js';
 import { reuseCampScene } from './camp-presentation.js';
