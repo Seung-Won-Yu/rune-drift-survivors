@@ -8,7 +8,7 @@ The game loads nine battle images: `forest-ground-v1`, `forest-props-v1`, `mushr
 - `mushroom-v1.webp`: the mushroom row of the existing `enemies.png`, re-encoded.
 - `forest-props-v1.webp`: a stone ring, pillar, rocks, a lantern and flowers cut from the repository's own `forest-camp-v1.webp` painting. No new image was generated.
 
-The PNG atlases below are the sources for those cuts. The game no longer requests them, so they do not affect loading.
+The six PNG atlases named below (`hero-ash`, `hero-ember`, `hero-grove`, `player`, `enemies`, `ash-sovereign`) were the sources for those cuts. Nothing loads them any more, so they were removed from the tree on 2026-12-24, together with about 8.5 MB of every deployment. To cut from them again, restore one from history: `git checkout 5a2aed9 -- public/art/survivor/hero-ash.png`.
 
 ## Sources and history
 
