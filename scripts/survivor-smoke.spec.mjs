@@ -81,6 +81,29 @@ test.describe('touch landing combinations',()=>{
  });
 });
 
+test('a crowd stamps one crisp copy of each painting instead of shrinking it every frame',async({page})=>{
+ await page.goto('/survivor/?qa');
+ const result=await page.evaluate(async()=>{
+  const {createShelf}=await import('/src/survivor/shelf.js');
+  const painting=document.createElement('canvas');painting.width=painting.height=120;
+  const paint=painting.getContext('2d');for(let i=0;i<120;i+=12){paint.fillStyle=i%24?'#fff':'#a22';paint.fillRect(i,0,12,120);}
+  const screen=document.createElement('canvas');screen.width=screen.height=200;const ctx=screen.getContext('2d',{willReadFrequently:true});
+  let made=0;const create=document.createElement.bind(document);document.createElement=(...args)=>{made++;return create(...args);};
+  const shelf=createShelf();shelf.fit(1);
+  const look=(x,y,lean=0,flip=1)=>{ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,200,200);ctx.setTransform(flip,0,0,1,x,y);ctx.rotate(lean);
+   shelf.stamp(ctx,painting,-20,-40,40,40);const after=ctx.getTransform();
+   return {pixels:[...ctx.getImageData(Math.round(x)-20,Math.round(y)-40,40,40).data].join(),kept:Math.hypot(after.e-x,after.f-y)<1e-3&&ctx.imageSmoothingEnabled};};
+  try{
+   const whole=look(100,100),between=look(100.4,99.7),many=Array.from({length:60},(_,i)=>look(60+i*.37,90));const standing=made;
+   const mirrored=look(100,100,0,-1);look(100,100,.05);look(100,100,-.04);const leaning=made;
+   shelf.fit(1);look(100,100);const same=made;shelf.fit(1.5);look(100,100);
+   return {same:whole.pixels===between.pixels,kept:[whole,between,mirrored,...many].every(v=>v.kept),painted:/[1-9]/.test(mirrored.pixels),standing,leaning,again:same,resized:made};
+  }finally{document.createElement=create;}
+ });
+ // One copy for standing, one twice the size for leaning, and new ones only for a new window size.
+ expect(result).toEqual({same:true,kept:true,painted:true,standing:1,leaning:2,again:2,resized:3});
+});
+
 test('maximum rendered load keeps its budgets while landing combinations turn real rune heads',async({page},testInfo)=>{
  await scenario(page,'stress-expansion');
  const measurement=page.evaluate(()=>new Promise(resolve=>{

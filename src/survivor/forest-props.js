@@ -51,8 +51,16 @@ export function sceneryIn(left, top, right, bottom) {
 }
 export const lampOf = prop => prop.kind === 'lantern'
   ? { x: prop.x + (prop.flip ? -LAMP.x : LAMP.x), y: prop.y + LAMP.y, foot: prop.y } : null;
-export function drawScenery(ctx, atlas, prop) {
-  const [sx, sy, sw, sh, width] = ART[prop.kind], height = width * sh / sw;
+/** Each painting on its own sheet, so it can be copied without its neighbours. */
+export function cutScenery(atlas) {
+  return Object.fromEntries(Object.entries(ART).map(([kind, [x, y, w, h]]) => {
+    const sheet = document.createElement('canvas'); sheet.width = w; sheet.height = h;
+    sheet.getContext('2d').drawImage(atlas, x, y, w, h, 0, 0, w, h);
+    return [kind, sheet];
+  }));
+}
+export function drawScenery(ctx, sheets, prop, stamp) {
+  const [, , sw, sh, width] = ART[prop.kind], height = width * sh / sw;
   if (prop.kind !== 'ring' && prop.kind !== 'flowers') {
     ctx.fillStyle = '#050d1259'; ctx.beginPath();
     ctx.ellipse(prop.x, prop.y - 2, width * .56, Math.max(5, width * .13), 0, 0, Math.PI * 2); ctx.fill();
@@ -61,6 +69,6 @@ export function drawScenery(ctx, atlas, prop) {
   if (prop.flip) ctx.scale(-1, 1);
   // The post, not the hanging lamp, stands on the marked spot.
   const anchor = prop.kind === 'lantern' ? .74 : .5;
-  ctx.drawImage(atlas, sx, sy, sw, sh, -width * anchor, -height, width, height);
+  stamp(ctx, sheets[prop.kind], -width * anchor, -height, width, height);
   ctx.restore();
 }

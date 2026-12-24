@@ -62,6 +62,7 @@ export function createForestLight() {
     },
     halo(target, x, y, radius, strength, cool = false) {
       target.globalAlpha = Math.max(0, Math.min(1, strength));
+      target.imageSmoothingQuality = 'low';
       target.drawImage(cool ? coolHalo : halo, x - radius, y - radius, radius * 2, radius * 2);
     }
   };

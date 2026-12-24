@@ -113,7 +113,8 @@ function actorPainter(images) {
       y: -(h + lift) * scale - border };
     frames.set(id, result); return result;
   }
-  const draw = function(ctx, key, index, x, y, { flip = false, flash = false, factor = 1, pose = {} } = {}) {
+  const plain = (ctx, source, x, y, width, height) => ctx.drawImage(source, x, y, width, height);
+  const draw = function(ctx, key, index, x, y, { flip = false, flash = false, factor = 1, pose = {}, stamp = plain } = {}) {
     const f = frame(key, index);
     ctx.save(); ctx.translate(x + (pose.x || 0), y + (pose.y || 0));
     ctx.scale((flip ? -1 : 1) * factor, factor);
@@ -121,7 +122,7 @@ function actorPainter(images) {
     // the release/hit pose to its contact; never stretch the whole illustration.
     ctx.rotate(Math.max(-.06, Math.min(.06, pose.tilt || 0)));
     ctx.scale(Math.max(.94, Math.min(1.06, pose.sx ?? 1)), Math.max(.94, Math.min(1.06, pose.sy ?? 1)));
-    ctx.drawImage(flash ? f.bright : f.canvas, f.x, f.y, f.canvas.width / f.density, f.canvas.height / f.density);
+    stamp(ctx, flash ? f.bright : f.canvas, f.x, f.y, f.canvas.width / f.density, f.canvas.height / f.density, factor);
     ctx.restore();
   };
   // Nominal RGBA backing size of the retained normal/hit pose canvases.

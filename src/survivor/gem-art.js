@@ -17,7 +17,7 @@ function crystal(size, tone) {
   face([[-w * .2, top + size * .34], [-w * .56, waist - size * .02], [-w * .28, waist + size * .04]], '#ffffff');
   return { canvas, reach: size + 3 };
 }
-export function createGems() {
+export function createGems(stamp) {
   const small = crystal(7, ['#d6fbff', '#7fdcf2', '#3f9fc6']), large = crystal(11, ['#f4ffff', '#a5edff', '#54a8e6']);
   const pick = gem => gem.value >= 8 ? large : small;
   const height = (gem, reduced) => {
@@ -30,7 +30,9 @@ export function createGems() {
     draw(ctx, gem, reduced) {
       const art = pick(gem), grow = reduced ? 1 : Math.min(1, .35 + gem.age * 3.6), reach = art.reach * grow, y = gem.y - height(gem, reduced);
       ctx.fillStyle = '#04101680'; ctx.beginPath(); ctx.ellipse(gem.x, gem.y + 4, art.reach * .62, 2.6, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.drawImage(art.canvas, gem.x - reach, y - reach, reach * 2, reach * 2);
+      // While it grows out of a fallen enemy its size changes every frame.
+      if (grow < 1) { ctx.imageSmoothingQuality = 'low'; ctx.drawImage(art.canvas, gem.x - reach, y - reach, reach * 2, reach * 2); }
+      else stamp(ctx, art.canvas, gem.x - reach, y - reach, reach * 2, reach * 2);
     },
     glow(ctx, gem, player, light, reduced) {
       const y = gem.y - height(gem, reduced), flying = gem.attracted || gem.recalled;

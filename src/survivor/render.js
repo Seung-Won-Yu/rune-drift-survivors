@@ -19,8 +19,9 @@ import { drawBossThorn, drawBossRelease } from './boss-ink.js';
 import { createActorPainter } from './actor-art.js';
 import { drawSlash, drawProjectile, drawOrbitWake, drawSlamImpact, drawEmberBurst, drawLaunch, drawRuneTouch, drawFinish, actionEffectFrame } from './combat-vfx.js';
 import { createForestLight, nightSky } from './forest-light.js';
-import { sceneryIn, drawScenery, lampOf, noise } from './forest-props.js';
+import { sceneryIn, cutScenery, drawScenery, lampOf, noise } from './forest-props.js';
 import { createGems, drawPickup } from './gem-art.js';
+import { createShelf } from './shelf.js';
 import { drawKillSparks } from './kill-art.js';
 // Ordered by when a run needs them: the ground, the first enemies, then the rest.
 const BATTLE_ART = {
@@ -74,7 +75,7 @@ function bakeGround(image, tile) {
 }
 const FONT = '"Ash Interface", "Ash Interface Extra", system-ui, sans-serif';
 // Four walking poses for the mushroom, the only creature without a motion atlas.
-function createMushroom(image) {
+function createMushroom(image, stamp) {
   const frames = new Map(), cell = image.naturalWidth / 4;
   for (const size of [64, 64 * 1.45]) for (let col = 0; col < 4; col++) for (const flash of [false, true]) {
     const frame = document.createElement('canvas'); frame.width = frame.height = Math.ceil(size * 3);
@@ -88,7 +89,7 @@ function createMushroom(image) {
     ctx.save();
     ctx.translate(x + (pose.x || 0), y + (pose.y || 0));
     ctx.scale(flip ? -1 : 1, 1); ctx.rotate(pose.tilt || 0); ctx.scale(pose.sx || 1, pose.sy || 1);
-    ctx.drawImage(frames.get(`${size > 64}:${col}:${flash}`), -size * .48, -size * .89, size, size);
+    stamp(ctx, frames.get(`${size > 64}:${col}:${flash}`), -size * .48, -size * .89, size, size);
     ctx.restore();
   };
 }
@@ -100,9 +101,11 @@ export function createRenderer(canvas, art, preferences = {motion: 'system', dam
     height = 0,
     dpr = 1,
     scale = 1;
-  const actor = art.actor ?? createActorPainter(art.motion);
-  const mushroom = createMushroom(art.mushroom);
-  const light = createForestLight(), gems = createGems();
+  const shelf = createShelf(), { stamp } = shelf;
+  const painter = art.actor ?? createActorPainter(art.motion);
+  const actor = (ctx, key, index, x, y, options) => painter(ctx, key, index, x, y, { ...options, stamp });
+  const mushroom = createMushroom(art.mushroom, stamp), props = cutScenery(art.props);
+  const light = createForestLight(), gems = createGems(stamp);
   const groundTile = document.createElement('canvas');
   let evolution = null, sovereignAt = null, pattern = null, detail = 3, slow = 0, seen = 0, lastFrame = 0;
   const systemMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -114,6 +117,7 @@ export function createRenderer(canvas, art, preferences = {motion: 'system', dam
     canvas.width = Math.round(width * dpr);
     canvas.height = Math.round(height * dpr);
     scale = Math.min(1.5, Math.max(.74, Math.min(width / 800, height / 680)));
+    shelf.fit(scale * dpr);
     // Bake the painted floor at exactly one source pixel per screen pixel, so it
     // is never shrunk to a thumbnail first and enlarged again on dense screens.
     // Where the painting runs out it repeats a little sooner; it is not enlarged.
@@ -227,7 +231,8 @@ export function createRenderer(canvas, art, preferences = {motion: 'system', dam
     const entrance = entranceFrame(sovereignAt, game.time, reduced.matches), roar = tremble(entrance);
     // The world lands on whole screen pixels, so the painted floor is copied
     // rather than resampled and nothing shimmers while the camera follows.
-    const settle = (place, centre) => Math.round((place - centre * scale) * dpr);
+    // The companion's own spot is a whole pixel too, or it would tremble in place.
+    const settle = (place, centre) => Math.round(place * dpr) - Math.round(centre * scale * dpr);
     const originX = settle(width / 2 + crowdKick.x + bladeKick.x + roar.x, p.x), originY = settle(height * .53 + crowdKick.y + bladeKick.y + roar.y, p.y);
     const camera = [originX / dpr + p.x * scale, originY / dpr + p.y * scale, scale, p.x, p.y];
     ctx.setTransform(1, 0, 0, 1, originX, originY);
@@ -249,7 +254,7 @@ export function createRenderer(canvas, art, preferences = {motion: 'system', dam
       .sort((a, b) => (a.x - p.x) ** 2 + (a.y - p.y) ** 2 - ((b.x - p.x) ** 2 + (b.y - p.y) ** 2)).slice(0, 8)) : null;
     const visible = (o, x = 120, y = 150) => Math.abs(o.x - p.x) <= viewW / 2 + x && Math.abs(o.y - p.y) <= viewH / 2 + y;
     const scenery = sceneryIn(left, top, left + viewW, top + viewH);
-    for (const prop of scenery) drawScenery(ctx, art.props, prop);
+    for (const prop of scenery) drawScenery(ctx, props, prop, stamp);
     drawEnemyGround(ctx, game);
     for (const gem of game.gems) if (visible(gem, 20, 40)) gems.draw(ctx, gem, reduced.matches);
     for (const event of game.encounters) {
@@ -262,8 +267,8 @@ export function createRenderer(canvas, art, preferences = {motion: 'system', dam
       ctx.setLineDash([3, 9]); ctx.lineCap = 'round'; ctx.beginPath(); ctx.arc(0, 0, meta.radius, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.setLineDash([]);
       if (event.state === 'active') { ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(0, 0, meta.radius, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, event.progress / meta.duration)); ctx.stroke(); }
       if (event.kind === 'altar') {
-        drawScenery(ctx, art.props, { kind: 'pillar', x: -52, y: 10, flip: false }); drawScenery(ctx, art.props, { kind: 'pillar', x: 52, y: 10, flip: true });
-        drawScenery(ctx, art.props, { kind: 'slab', x: 0, y: 12, flip: false });
+        drawScenery(ctx, props, { kind: 'pillar', x: -52, y: 10, flip: false }, stamp); drawScenery(ctx, props, { kind: 'pillar', x: 52, y: 10, flip: true }, stamp);
+        drawScenery(ctx, props, { kind: 'slab', x: 0, y: 12, flip: false }, stamp);
       } else {
         // A bound chest: curved lid, iron bands and light leaking from the seam.
         shadow(0, 6, 36, 12);
