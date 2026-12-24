@@ -104,7 +104,7 @@ export function loadProfile(storage) {
     if (input?.version !== 1) return {
       profile: createProfile(),
       canSave: false,
-      warning: '다른 버전의 기록을 보존합니다. 이번 실행의 기록만 유지됩니다.'
+      warning: '다른 버전의 기록을 보존해요. 이번 실행의 기록만 유지돼요.'
     };
     return {
       profile: normalizeProfile(input),
@@ -115,7 +115,7 @@ export function loadProfile(storage) {
     return {
       profile: createProfile(),
       canSave: error instanceof SyntaxError,
-      warning: '기록을 불러오지 못했습니다. 이번 실행은 계속할 수 있습니다.'
+      warning: '기록을 불러오지 못했어요. 이번 실행은 계속할 수 있어요.'
     };
   }
 }

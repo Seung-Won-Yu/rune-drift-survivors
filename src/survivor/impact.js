@@ -15,6 +15,21 @@ export function combatKick(game, reduced = false) {
   return {x:x/length*reach,y:y/length*reach};
 }
 
+// A blade that lands on several bodies leans the camera a few pixels along the
+// cut. Ordinary single hits stay still; the amount never exceeds three pixels.
+export function contactKick(game, reduced = false) {
+  if (reduced || game.phase === 'ended') return {x:0,y:0};
+  let x = 0, y = 0, count = 0, latest = -10;
+  for (const enemy of game.enemies) {
+    const hit = enemy.impact;
+    if (hit?.source !== 'sword' || game.time - hit.at >= .11 || game.time < hit.at) continue;
+    x += Math.cos(hit.angle); y += Math.sin(hit.angle); count++; latest = Math.max(latest, hit.at);
+  }
+  if (count < 2) return {x:0,y:0};
+  const length = Math.max(1, Math.hypot(x, y)), reach = Math.min(3, .8 + count * .35) * (1 - (game.time - latest) / .11);
+  return {x:x/length*reach,y:y/length*reach};
+}
+
 // Each hit expires on its own, so a stream of hits cannot hold the entire bar
 // open. This bounded presentation history includes burn damage, not just poses.
 export function recordBossDamage(boss, time, amount) {

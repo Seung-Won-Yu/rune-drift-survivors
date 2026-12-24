@@ -2,8 +2,8 @@ import { RELICS, relicContext } from './expansion.js';
 export const ENCOUNTER_DEADLINE = 225;
 export const encounterTimeLeft = game => Math.max(0, Math.ceil(ENCOUNTER_DEADLINE - game.time));
 export function encounterDeadline(game, event) {
-  if (event?.kind === 'chest' && event.state === 'active') return '수락한 저주는 마감과 관계없이 계속됩니다.';
-  return `${event?.kind === 'altar' ? '봉인 완료' : '상자 수락'}까지 ${encounterTimeLeft(game)}초 남음 · 전투 경과 3:45에 사라집니다.`;
+  if (event?.kind === 'chest' && event.state === 'active') return '수락한 저주는 마감과 관계없이 계속돼요.';
+  return `${event?.kind === 'altar' ? '봉인 완료' : '상자 수락'}까지 ${encounterTimeLeft(game)}초 남음 · 전투 경과 3:45에 사라져요.`;
 }
 export const ENCOUNTERS = {
   altar: {

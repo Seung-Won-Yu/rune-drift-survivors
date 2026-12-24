@@ -56,7 +56,28 @@ export const ACTOR_ART = {
   ] }
 };
 
+// Poses 12 and 13 of the sword companion overlap in the source and are unused.
+const usable = (key, index) => !(key === 'ash' && (index === 12 || index === 13));
+const pause = () => new Promise(resolve => window.requestIdleCallback ? requestIdleCallback(resolve, { timeout: 60 }) : setTimeout(resolve, 8));
 export function createActorPainter(images) {
+  const painter = actorPainter(images);
+  // Build after image loading, while the departure screen is still preparing.
+  // First hits and defeats must not allocate/tint canvases in the combat loop.
+  for (const key of Object.keys(images)) for (let index = 0; index < 24; index++) if (usable(key, index)) painter.bake(key, index);
+  return painter.finish();
+}
+// The same result, a few milliseconds at a time, for use behind a live screen.
+createActorPainter.gradual = async function(images) {
+  const painter = actorPainter(images);
+  let started = performance.now();
+  for (const key of Object.keys(images)) for (let index = 0; index < 24; index++) {
+    if (!usable(key, index)) continue;
+    painter.bake(key, index);
+    if (performance.now() - started > 7) { await pause(); started = performance.now(); }
+  }
+  return painter.finish();
+};
+function actorPainter(images) {
   const frames = new Map();
   function frame(key, index) {
     const id = `${key}:${index}`;
@@ -85,17 +106,12 @@ export function createActorPainter(images) {
       ink.clearRect(border + (left - x) * scale, border + (top - y) * scale, width * scale, height * scale);
     }
     const bright = document.createElement('canvas'); bright.width = canvas.width; bright.height = canvas.height;
-    const tint = bright.getContext('2d'); tint.filter = 'brightness(1.65)'; tint.drawImage(canvas, 0, 0);
+    const tint = bright.getContext('2d'); tint.filter = 'brightness(1.5)'; tint.drawImage(canvas, 0, 0);
+    tint.filter = 'none'; tint.globalCompositeOperation = 'source-atop'; tint.fillStyle = '#fff3dc99'; tint.fillRect(0, 0, bright.width, bright.height);
     const lift = key === 'hound' && index === 11 ? 18 : key === 'hound' && index === 12 ? 26 : 0;
     const result = { canvas, bright, density, x: (x - (index % 4 * 256 + meta.pivot)) * scale - border,
       y: -(h + lift) * scale - border };
     frames.set(id, result); return result;
-  }
-  // Build after image loading, while the departure screen is still preparing.
-  // First hits and defeats must not allocate/tint canvases in the combat loop.
-  for (const key of Object.keys(images)) for (let index = 0; index < 24; index++) {
-    if (key === 'ash' && (index === 12 || index === 13)) continue;
-    frame(key, index);
   }
   const draw = function(ctx, key, index, x, y, { flip = false, flash = false, factor = 1, pose = {} } = {}) {
     const f = frame(key, index);
@@ -110,6 +126,9 @@ export function createActorPainter(images) {
   };
   // Nominal RGBA backing size of the retained normal/hit pose canvases.
   // This excludes decoded atlases, temporary masks and browser GPU copies.
-  draw.cacheBytes = [...frames.values()].reduce((sum, f) => sum + (f.canvas.width * f.canvas.height + f.bright.width * f.bright.height) * 4, 0);
-  return draw;
+  const finish = () => {
+    draw.cacheBytes = [...frames.values()].reduce((sum, f) => sum + (f.canvas.width * f.canvas.height + f.bright.width * f.bright.height) * 4, 0);
+    return draw;
+  };
+  return { bake: frame, finish };
 }

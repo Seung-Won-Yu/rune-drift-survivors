@@ -51,10 +51,10 @@ export function goalGuidance(game) {
   const offered = goal.state === 'preparing' && (game.phase === 'upgrade' && game.choices.includes(goal.key) || game.phase === 'relic' && game.relicChoices.includes(goal.key));
   const ready = goal.state === 'preparing' && parts.length > 0 && parts.every(part=>part.done);
   const label = {complete:'목표 달성',changed:'다른 갈래 선택',missed:'유물 자리 가득'}[goal.state] ?? (offered ? '지금 선택 가능' : ready ? '준비 완료' : '준비 중');
-  const detail = goal.state === 'complete' ? '여정을 마치면 도감에 기록됩니다.' :
-    goal.state === 'changed' ? '이번 판의 전투법은 유지됩니다. 다음 여정에서 다시 도전하세요.' :
-    goal.state === 'missed' ? '유물 두 자리를 모두 채웠습니다. 다음 여정에서 다시 도전하세요.' :
-    offered ? '아래의 목표 카드를 선택하면 달성합니다.' :
+  const detail = goal.state === 'complete' ? '여정을 마치면 도감에 기록돼요.' :
+    goal.state === 'changed' ? '이번 판의 전투법은 유지돼요. 다음 여정에서 다시 도전하세요.' :
+    goal.state === 'missed' ? '유물 두 자리를 모두 채웠어요. 다음 여정에서 다시 도전하세요.' :
+    offered ? '목표 카드를 선택하면 달성해요.' :
     goal.kind === 'relic' ? '제단·상자의 보상 후보를 확인하세요. 목표 유물이 나올 때 선택하세요.' :
     ready ? (goal.kind === 'evolution' ? '다음 성장에서 진화를 선택하세요.' : '성장 후보에 이 전투법이 나오면 선택하세요.') : '';
   return {...goal,parts,offered,ready,label,detail};
@@ -74,7 +74,7 @@ export function evolutionGuidance(game) {
 export function growthContext(game) {
   const {key:next, progress, kind} = evolutionGuidance(game);
   const target=goalGuidanceMarkup(game);
-  return `<section class="growth-context" aria-label="현재 무기와 ${target ? '이번 판의 목표' : '다음 진화'}"><div class="growth-loadout">${weaponLoadout(game).map(w => `<span class="${w.rank ? '' : 'is-empty'}">${collectionArt(w.art)}<span>${w.rank ? `${w.name} <b>${w.rank}단계</b>` : '빈 무기 자리'}</span></span>`).join('')}</div>${target || (kind === 'new-weapon' ? '<div class="growth-recipe"><strong>보유 무기 진화 완료</strong><span>새 무기를 얻으면 다음 진화를 준비할 수 있어요.</span></div>' : progress ? `<div class="growth-recipe"><strong>다음 진화 · ${progress.name}</strong>${game.choices.includes(next) ? '<span class="recipe-complete">조건 완성 · 아래에서 진화하세요</span>' : recipeMarkup(progress)}</div>` : '<p class="growth-recipe">세 무기 진화 완료</p>')}</section>`;
+  return `<section class="growth-context" aria-label="현재 무기와 ${target ? '이번 판의 목표' : '다음 진화'}"><div class="growth-loadout">${weaponLoadout(game).map(w => `<span class="${w.rank ? '' : 'is-empty'}">${collectionArt(w.art)}<span>${w.rank ? `${w.name} <b>${w.rank}단계</b>` : '빈 무기 자리'}</span></span>`).join('')}</div>${target || (kind === 'new-weapon' ? '<div class="growth-recipe"><strong>보유 무기 진화 완료</strong><span>새 무기를 얻으면 다음 진화를 준비할 수 있어요.</span></div>' : progress ? `<div class="growth-recipe"><strong>다음 진화 · ${progress.name}</strong>${game.choices.includes(next) ? '<span class="recipe-complete">조건 완성 · 이번 선택에서 진화하세요</span>' : recipeMarkup(progress)}</div>` : '<p class="growth-recipe">세 무기 진화 완료</p>')}</section>`;
 }
 export function fieldLoadout(game) {
   return `<section class="field-loadout" aria-label="현재 장비와 진화">${goalGuidanceMarkup(game)}<div class="field-section-heading"><h2>이번 여정의 무기</h2><span>현재 강화와 진화 조건</span></div><div class="field-weapons">${weaponLoadout(game).sort((a,b) => Number(!!b.rank) - Number(!!a.rank)).map(w => {

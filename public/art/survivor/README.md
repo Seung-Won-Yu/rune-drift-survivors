@@ -1,5 +1,17 @@
 # Ash & Amber prototype art
 
+## Active files
+
+The game loads nine battle images: `forest-ground-v1`, `forest-props-v1`, `mushroom-v1`, `hound-motion-v1`, `giant-motion-v1`, `ash-sovereign-motion-v1` and the three `hero-*-motion-v1` sheets (all WebP). The outpost adds `forest-outpost-v1`, one `portrait-*-v1` and the small `companion-*-v1` figures.
+
+- `companion-ash-v1.webp`, `companion-ember-v1.webp`, `companion-grove-v1.webp`: one standing pose each, cut from the existing `hero-*.png` atlases for the companion list, codex and rewards.
+- `mushroom-v1.webp`: the mushroom row of the existing `enemies.png`, re-encoded.
+- `forest-props-v1.webp`: a stone ring, pillar, rocks, a lantern and flowers cut from the repository's own `forest-camp-v1.webp` painting. No new image was generated.
+
+The PNG atlases below are the sources for those cuts. The game no longer requests them, so they do not affect loading.
+
+## Sources and history
+
 The character sheets are generated four-pose production assets for the current chapter, not a full frame-by-frame animation pack. The environment and interface art are documented below.
 
 - `hero-ash.png`, `hero-ember.png`, `hero-grove.png`: dedicated 1254 × 1254 RGBA companion atlases, 4 × 3. Four walk poses, four attack/cast poses, two hurt poses and two defeat poses. [Prompts and extraction provenance](./HERO-PROMPTS.md).

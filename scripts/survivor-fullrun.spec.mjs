@@ -7,7 +7,7 @@ const output='output/playwright/survivor/fullrun';await mkdir(output,{recursive:
 async function run(page,character,route,viewport){
     await page.setViewportSize(viewport);
     const errors=[];page.on('pageerror',error=>errors.push(error.message));
-    await page.goto('/survivor/?qa');await page.getByRole('button',{name:'숲에 들어가기'}).waitFor();
+    await page.goto('/survivor/?qa');await page.waitForFunction(()=>document.body.dataset.art==='ready');await page.getByRole('button',{name:'숲에 들어가기'}).waitFor();
     await page.evaluate(async({character,route})=>window.__ASH_QA__.prepareRun(character,route,42),{character,route});
     await page.getByRole('button',{name:'숲에 들어가기'}).click();
     const started=Date.now();let nextLog=0,state;

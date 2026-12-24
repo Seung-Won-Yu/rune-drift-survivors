@@ -49,6 +49,6 @@ test('killed enemies leave bounded, non-colliding remnants that expire',()=>{
   assert.ok(game.remnants.length>0);assert.ok(game.remnants.length<=LIMITS.remnants);
   // Observe expiry without another attack producing a new remnant meanwhile.
   game.ranks.sword=0;game.swing=null;
-  for(let i=0;i<20;i++)updateGame(game,1/60);
+  for(let i=0;i<27;i++)updateGame(game,1/60);
   assert.equal(game.remnants.length,0);
 });

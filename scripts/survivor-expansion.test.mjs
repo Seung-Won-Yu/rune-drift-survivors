@@ -450,7 +450,7 @@ test('the displayed encounter deadline matches expiry and accepted curses keep t
   const g = playing(); g.time = ENCOUNTER_DEADLINE;
   const chest = {kind:'chest',x:0,y:0,state:'active',progress:17.5};
   g.encounters = [{kind:'altar',state:'completed'},chest];
-  assert.match(encounterDeadline(g,chest), /계속됩니다/);
+  assert.match(encounterDeadline(g,chest), /계속돼요/);
   updateEncounters(g, .5);
   assert.equal(chest.state, 'completed'); assert.equal(g.phase, 'relic');
   assert.equal(g.relicChoices.length, 3); assert.ok(!g.events.includes('event-expired'));

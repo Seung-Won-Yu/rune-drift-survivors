@@ -1,123 +1,68 @@
-# Ash & Amber — 잿빛의 숲
+# 잿빛의 숲 · Ash & Amber
 
-A complete five-minute **2D cartoon survivor chapter** for the browser. Choose a companion, gather XP, evolve an automatic weapon and face the Ash Sovereign. The game uses Canvas 2D and Vite.
+밤이 내린 숲에서 5분을 버티는 브라우저 서바이버 게임이에요. 공격은 저절로 나가고, 나는 움직이면서 언제 큰 기술을 쓸지 정해요. 4분에 재의 군주가 깨어나요.
 
-**[Play Ash & Amber](https://seung-won-yu.github.io/rune-drift-survivors/)** · [Play / development guide](./docs/survivor.md) · [Enemy design and verification](./docs/design/survivor-restart/12-ENEMY-ROLES.md)
+**[바로 플레이하기](https://seung-won-yu.github.io/rune-drift-survivors/)** — 설치 없이 PC와 휴대폰 브라우저에서 열려요.
 
-![Ash & Amber night-outpost lobby with companion stage and equipment dock](./docs/design/survivor-restart/images/outpost-lobby-desktop.png)
+![밤의 전초 기지에서 동료를 고르는 로비](./docs/design/survivor-restart/images/night-lobby.webp)
 
-The lobby image shows a fresh profile. Companions, combat styles and keepsakes unlock through play; locked choices show their actual requirements.
+![몰려드는 숲의 무리와 싸우는 전투 화면](./docs/design/survivor-restart/images/night-combat.webp)
 
-![Ash & Amber combat HUD and the sovereign’s attack warning](./docs/design/survivor-restart/images/outpost-boss.png)
+## 한 판은 이렇게 흘러가요
 
-The combat image uses a development-only boss scenario to show the warning clearly; ordinary runs reach the sovereign after four minutes.
+1. 동료를 고르고 숲에 들어가요.
+2. 적을 쓰러뜨리면 떨어지는 파란 조각을 모아요.
+3. 레벨이 오르면 카드 세 장 중 하나를 골라요. 무기를 키우고 조건을 맞추면 진화해요.
+4. 4분에 나타나는 재의 군주를 쓰러뜨리면 승리, 5분까지 버티면 생존이에요.
+5. 져도 새로 찾은 전투법과 동료는 남아요. 다음 판에 다른 조합으로 다시 도전해요.
 
-- **Choose when to use your companion's power:** basic attacks stay automatic, while earned signature charge is held until E/the signature touch button. Aim Ash's piercing blades or Ember's splitting volley with movement; Ember lightly corrects only the forward launch angle and then flies straight; time Grove's guard and steer its eight returning runes by repositioning. Grove charges through rune contacts and confirmed kills, so supporting weapons help prepare its power. Breakthrough stays separate. [Controls, combat rules and playtest limits](./docs/design/survivor-restart/60-CHOOSE-THE-SIGNATURE.md).
+## 조작
 
-- **A deliberate action inside the fight:** Space or the separate touch button makes a short directional breakthrough with real primary-weapon hits and a 4.2-second cooldown. Growth now returns to combat for three seconds (four after evolution), preserving banked XP; owned support weapon families rotate between actual offers. These are playable experiments in combat decisions and rhythm, with an 18-run comparison per version and explicit limits on what testing proves. [Rules, references and verification](./docs/design/survivor-restart/49-COMBAT-DECISIONS-PROTOTYPE.md).
+| 하는 일 | PC | 휴대폰 |
+| --- | --- | --- |
+| 이동 | WASD 또는 방향키 | 화면을 누른 채 밀기 |
+| 돌파(짧은 돌진) | Space | 돌파 버튼 |
+| 고유기(충전되면 발동) | E | 고유기 버튼 |
+| 카드 고르기 | 1·2·3 또는 클릭 | 누르기 |
+| 일시정지 | Esc | 오른쪽 위 버튼 |
 
-- **Sword growth changes the attack:** rank 3 adds one fresh-target follow-up, and rank 5 adds two. The full opening cleave remains; later cuts lock their own nearby target before contact, with matching regrip poses and alternating curved trails. An enemy takes at most one direct hit per combo, and Ash gains at most three charges. These milestones work with both sword branches and Dawn. [Rules and playtest limits](./docs/design/survivor-restart/50-BLADE-GROWTH-MILESTONES.md).
+## 동료
 
-- **Fire and runes grow into different actions:** rank-3/5 secondary flames leap to one/two fresh targets, halving damage each time. Their initial explosion remains; leaps do not repeat it. Rank-3/5 runes stretch along ordinary travel and narrow at the sides, returning to a circle when stationary. Actual hit positions and short wakes share that shape. Cards and equipped descriptions disclose both the benefit and the gap. [Rules and verification limits](./docs/design/survivor-restart/51-FIRE-AND-RUNE-GROWTH.md).
+| 동료 | 싸우는 방식 | 만나는 방법 |
+| --- | --- | --- |
+| 잿빛 검사 | 황동 검으로 가까운 무리를 베어요 | 처음부터 |
+| 불씨술사 | 빠르게 움직이며 불씨를 쏴요 | 한 판에서 60초 생존 |
+| 룬 수호자 | 몸을 도는 룬으로 버텨요 | 누적 200 처치 |
 
-- **A paired final attack:** the sovereign recovers from its charge, then locks a fresh thorn aim with the full one-second warning. Its longer rest follows the pair. Close charges stop 72 units beyond the originally aimed position, up to the existing 270-unit maximum, so close weapons can re-enter the fight. The rounded lane matches the actual swept body; HP and damage stay the same. [Rules and comparative evidence](./docs/design/survivor-restart/52-BOSS-ATTACK-RHYTHM.md).
+기록은 지금 쓰는 브라우저에만 저장돼요.
 
-- **A visible next combat fork:** early weapon cards name their two rank-2 combat paths. An owned rank-1 weapon can preview both attacks before further investment, while the live run stays paused. After the primary is both maxed and evolved, a started secondary remains in ordinary growth offers until rank 2; eligible evolutions and actual specialization choices keep priority. [Rules and playtest limits](./docs/design/survivor-restart/53-SECONDARY-COMMITMENT.md).
+## 내 컴퓨터에서 실행하기
 
-- **Fresh kills keep their reward nearby:** at the floor-loot limit, older compatible gems compact so new drops remain at the current fight. XP totals, pickup range and the240-gem cap stay the same. [Cause, rules and verification](./docs/design/survivor-restart/61-LOOT-STAYS-IN-THE-FIGHT.md).
-- **Fight into the loot:** breakthrough recalls earned XP within 220 units of its landing point, including its confirmed kills. Gems visibly travel to the player; the action creates no bonus XP. Travel, primary path damage, dodge protection and the 4.2-second cooldown keep their existing rules. Stronger pickup attraction stays fast. [Rules, calibration and limits](./docs/design/survivor-restart/54-BURST-HARVEST.md).
-- **Weapons join the landing:** acquired secondary weapons change breakthrough's finish: a queued forward sword cut, aimed flame volley, or 0.6-second accelerated rune turn. They use real weapon collisions and ranks, preserve automatic clocks and share entity caps. The primary retains its ordinary path attack. [Combat rules and test limits](./docs/design/survivor-restart/55-BREAKTHROUGH-COMBINATIONS.md).
-- **Replay earned combat styles:** a result recommendation can prepare a discovered branch through existing inheritance, starting with that style at weapon rank1. Undiscovered styles remain ordinary discovery goals. No full build is carried over. [Replay rules](./docs/design/survivor-restart/56-KNOWN-BRANCH-REPLAY.md).
-- **A route through the late crowd:** the two later swarm beats form breakable marching ranks with an offset gap. They commit across the current travel direction for five combat seconds, allowing a lane change or an attack through the line, then return to pursuit. Counts, health and loot stay unchanged. [Rules and verification limits](./docs/design/survivor-restart/57-MARCHING-FRONTS.md).
-- **Keep caught loot moving:** gems that enter pickup range keep following even when a fast build runs away. Untouched gems outside the range stay on the ground; XP amounts and the level curve are unchanged. [Regression and comparison limits](./docs/design/survivor-restart/58-PICKUP-CONTINUITY.md).
-- **Stop an ordinary attack preparation:** breakthrough can interrupt a surviving ordinary Hound or Giant before its attack releases. A real path hit briefly stops it; champions, the sovereign and released attacks keep their rules. [Contract and playtest limits](./docs/design/survivor-restart/59-BREAKTHROUGH-INTERRUPT.md).
-
-- **A new visual direction from the lobby:** a ruined outpost at night frames the selected companion, with real starting stats on the left, party selection on the right and an equipment dock below. Compact top navigation connects preparation, collection and records. Slate-blue surfaces, amber commands and heavy Korean sans-serif type continue through growth, equipment comparison, pause, settings, rewards and results. The layout keeps departure visible while equipment and collection scroll internally. [Art direction, assets and verification](./docs/design/survivor-restart/47-OUTPOST-ART-DIRECTION.md).
-
-- **Preparation that keeps its place:** tabs retain the companion stage and reading position, equipment changes keep decoded artwork, and companion pictures switch only when ready. Late or failed portrait requests cannot change the chosen companion or delay departure; keyboard focus stays with the choice and reduced motion skips the transitions. [Interaction and verification](./docs/design/survivor-restart/48-CAMP-SELECTION-CONTINUITY.md).
-
-- **Decisions stay in the field:** growth and relic choices retain the battlefield and companion identity, put the real effect ahead of supporting text, and connect selected artwork to the equipped power without delaying movement. A quieter objective HUD and responsive result inventory keep earned equipment and the next playable build within reach. [Interface audit and verification](./docs/design/survivor-restart/46-FIELD-INTERFACE.md).
-
-- **Crowd-clearing attack patterns:** charged swords fan outward and Dawn recalls five blades through the crowd; charged flames split into fragments, with secondary explosions after Comet; Grove releases an eight-way rune volley when its guard activates. Broader weapon silhouettes, brief crowd-break hit stop and denser reinforcements make growth visible in the fight. Enemy warnings remain above friendly attacks and reduced motion removes camera impulses. [Rules and verification](./docs/design/survivor-restart/45-COMBAT-SPECTACLE.md).
-
-- **A revised combat flow:** nearby opening enemies shorten the empty start. Growth offers separate primary-weapon commitment, a rotating alternate weapon and utility; combat styles become available at weapon rank 2 / level 3. Four breakable fronts of weaker enemies create crowd-clearing opportunities; clearing a front recalls nearby earned XP and grants five seconds with fewer reinforcements. Between attacks, the boss closes into melee range so defensive runes can connect. This is a gameplay experiment, not proof of player enjoyment. [Rules, comparison and remaining questions](./docs/design/survivor-restart/44-RUN-FLOW-REWORK.md).
-- **Combat with weight and momentum:** painted companions lean into the real strike, blades leave separated cut ribbons, flames carry short velocity-aligned wakes and break into hot chips, and runes leave a short trail behind their actual orbit. Ordinary creature hits compress briefly; confirmed kills get directional fragments. All motion follows the simulation clock and respects reduced motion. [Implementation and verification](./docs/design/survivor-restart/42-COMBAT-MOMENTUM.md).
-- **An app-oriented game frame:** preparation, collection and records share persistent navigation; mobile collection uses index/detail navigation, and settings/fullscreen are available before play. The new outpost replaces the earlier rail and bottom-bar composition. [Original interaction and verification record](./docs/design/survivor-restart/40-GAME-APP-SHELL.md).
-- **Decisions and the return:** growth cards put the actual effect first and show an illustrated receipt between consecutive levels. Results pair the companion summary with an earned inventory, with retry and preparation always reachable. [Original interaction and verification record](./docs/design/survivor-restart/41-DECISIONS-AND-RETURN.md).
-- **A companion-led departure:** three new painted character portraits share the forest’s texture and lighting. Companion selection stays beside the character; the folio concentrates on combat style and keepsake choices, with readable ability summaries and a fixed departure button. [Design and verification](./docs/design/survivor-restart/28-COMPANION-PRESENTATION.md).
-- **Focused preparation and readable growth:** combat style, keepsake and vow each open one bounded editor while their selected values stay visible. Starting health, speed and pickup range update beside the companion; keepsake candidates compare against the equipped item. Bookmark and Mist show their combined first-minute XP bonus and the bonus that remains afterward. The next reward or pinned goal links directly to its codex conditions. Growth cards distinguish new weapons, upgrades, specializations, evolution and healing with explicit labels and real before/after values. The pause journal puts equipped weapons first and folds secondary records. [Benchmarks and implementation](./docs/design/survivor-restart/35-FOCUSED-PREPARATION.md).
-- **Goal-aware decisions:** a pinned Codex goal leads growth, relic selection and the pause journal with its own requirements. Material choices are marked separately from the target itself. The guide distinguishes preparation, an actual available offer, completion, a different chosen branch and full relic slots; discoveries are still recorded only when the journey ends.
-- **See a combat style before choosing:** specialization offers include a comparison viewer with the same combat engine, character sprites and attack effects used in the field. Switch between the offered branches in a repeatable rank-2 encounter; the live journey stays paused and unchanged. Keyboard navigation, focus restoration, internal mobile scrolling and still scenes for reduced motion are supported.
-- **Choices that fit and rewards you can read:** compact growth/relic cards scroll internally while reroll stays reachable. Cards show relevant evolution progress; earned feedback shows the real stat change, survives pause and carries the previous choice into chained levels. Results name newly earned items, and live boss thorns no longer show a safe recovery caption. [Ordinary boss victory and verification](./docs/design/survivor-restart/39-CHOICES-AND-EARNED-REWARDS.md).
-- **Results that lead to a next choice:** a single reward ledger highlights one earned item and lists the rest once, each linked to its exact codex entry or mastery record. Specializations name the companion who can inherit them, including discoveries made with a secondary weapon. Returning from the codex restores the selected reward and reading position without granting it again. Runs with no new rewards show an honest next goal; defeats add a tip based on actual damage received. Retry and preparation stay fixed outside the scrolling journal. [Design and verification](./docs/design/survivor-restart/36-RESULTS-AND-NEXT-DEPARTURE.md).
-- **A journey that keeps your place:** pause has direct equipment and screen/sound tabs, with owned weapons first and a fixed resume button. Results return from the codex to the same rewards and reading position; camp records remember expanded sections. Event offers show their real deadline, and relic cards put weapon requirements before the description. [Navigation and play verification](./docs/design/survivor-restart/38-JOURNEY-CONTINUITY.md).
-- **Combat information with room to play:** health and companion ability share one panel; the XP track names the next level. Boss warnings, active objectives and notices flow without overlapping, and recovery guidance temporarily replaces the growth goal. Chest offers can be deferred without forfeiting the chest or changing its rewards. [HUD and choice verification](./docs/design/survivor-restart/37-COMBAT-HUD-AND-CHOICE-SAFETY.md).
-- **Authored combat motion:** Ash, forest hounds and forest giants now have eight walking poses, separate attack anticipation/contact/recovery, recoil and collapse. Poses follow actual movement and attack clocks; warning ranges and damage rules stay intact. Ember and Grove now have separate release, absorption, hurt and defeat poses; the sovereign has authored charge, thorn-release and recovery actions. [Initial motion slice](./docs/design/survivor-restart/29-AUTHORED-COMBAT-MOTION.md) · [Companion, boss and material-hit pass](./docs/design/survivor-restart/31-COMPANION-BOSS-MATERIAL-MOTION.md).
-- **Action before range diagrams:** compact blade strokes replace large overlapping sword arcs; flame heads/tails and thin flying crescents show projectile travel. Ordinary warnings omit crosshairs, labels, tethers and hound rails. Locked area boundaries remain, and the giant's real impact connects its club to the target through a brief ground break. [Visual correction](./docs/design/survivor-restart/30-ACTION-BEFORE-MARKERS.md).
-- **Connected action and clearer priorities:** casts that face their actual target while moving, brief flask release glints, sparks at actual rune contacts and weapon-specific direct-kill marks connect attacks to their results. Foot dust follows actual travel and blast reactions point away from the explosion center without changing combat balance. Stationary canopy lighting adds forest depth; a central boss HUD and ready-to-evolve weapon slots clarify the next decision. [References and verification](./docs/design/survivor-restart/32-ACTION-CAUSALITY-AND-FOREST.md).
-- **Creature-specific hits:** pale spores and cap crumbs, fur scratches, bark chips and brief sovereign mask cracks distinguish real contacts. Three small fragments per nearby hit keep warnings visible; reduced motion retains a static glint. All six actors stay below a 50MiB retained pose-canvas budget without enlarging painted source pixels.
-- **Three companions:** a swordsman, a fast ember caster and a defensive rune guardian, with distinct starting weapons and dedicated walk/attack/hurt/defeat art. Survive 60 seconds to unlock the caster; earn 200 total kills to unlock the guardian.
-- **Companion combat rhythms:** Ash earns an empowered slash through real blade contacts; Ember charges a stronger first firebolt by moving; Grove earns a temporary damage-absorbing shield through rune contacts. A compact HUD, weapon feedback and result totals show what the ability actually did.
-- **Inherit a discovered combat style:** equip one recorded specialization for the companion's starting weapon, or keep a free start. The selected branch applies from weapon rank one, with no free levels or evolution. Each companion remembers its choice; the codex can prepare it directly. See the [character rhythm and inheritance record](./docs/design/survivor-restart/27-CHARACTER-RHYTHM-AND-LEGACY.md).
-- **Three named minute encounters:** Root Warden's fixed slam, Thorn Fang's committed dash and Spore Crown's separated poison blooms. They enter in order from minutes one, two and three, waiting for an active champion and its reward window to finish. Defeat one to recall nearby XP and reduce ordinary reinforcements for six seconds; the four-minute sovereign deadline remains fixed.
-- **Six specialization paths:** choose a wide or focused sword, spreading fire or concentrated explosions, and close defense or a distant rune orbit. Each weapon keeps one path for the run, alongside its evolution.
-- **Six relics, two optional objectives:** hold the altar for ten seconds or accept an eighteen-second chest curse to pick a run-long relic. Discoveries persist; relic bonuses reset on retry; explicitly selected inheritance is reapplied once.
-- **Try another build:** results highlight first discoveries and let you prepare another specialization for the same companion. The saved goal marks actual choices without granting upgrades. See the [replay experiment record](./docs/design/survivor-restart/19-REPLAY-EXPERIMENTS.md).
-- **Informed detours:** inspect the exact altar/chest reward candidates before taking the risk. Offers stay fixed, and relic cards explain current-weapon links, future weapon requirements and burning specialization synergy. See the [choice design and research](./docs/design/survivor-restart/18-RISK-REWARD-CHOICES.md).
-- **Three evolutions:** piercing Dawn Blade, Ash Comet (explosions or stronger specialized burning) and repelling Moonlit Ring. Pause to inspect recipes; ready evolutions appear at the next level-up.
-- **Combat rhythm:** alternating pushes and brief collection windows, with eight seconds of reduced ordinary reinforcements after a weapon evolution. Existing enemies remain dangerous; the boss still arrives at four minutes. See the [pacing record](./docs/design/survivor-restart/17-COMBAT-PACING.md).
-- **A final encounter:** the sovereign arrives at four minutes with marked charges and thorn volleys. A boss kill wins; surviving five minutes without a kill is recorded separately.
-- **Three enemy roles:** mushrooms leave brief, warned spore zones; hounds commit to a marked dash lane; tree giants wind up a fixed-area slam. Enemy composition changes over the five-minute journey, with bounded simultaneous threats.
-- **Collectible artwork:** distinct repository SVG illustrations connect keepsakes, growth choices, relics, the codex and real first-discovery rewards. Missing entries retain their silhouettes; opening a page never grants discoveries.
-- **A lobby codex:** collect 22 companion, specialization, evolution, relic and keepsake entries. Category progress, missing-entry hints and evolution recipes turn existing saved discoveries into visible collection goals. The codex stays within the viewport: its heading and navigation stay fixed while the collection and details scroll inside. The departure and result actions stay outside their scrolling content. See the [collection and preparation design](./docs/design/survivor-restart/22-CODEX-AND-PREPARATION.md).
-- **Collection goals and choice control:** pin an undiscovered specialization, evolution or relic in the codex; preview the companion, inheritance changes and any replaced goal before selecting. A tracked entry leads straight to preparation. Follow actual requirements and highlighted offers during the run. Reroll growth choices once per run while preserving ready evolutions.
-- **Companion mastery and an optional vow:** earn three seals with each companion by trying both starting-weapon paths, evolving that weapon and defeating the sovereign. Completed mastery grants one extra reroll for that companion. After a first victory, opt into Deep Mist: +15% enemy HP, incoming damage and XP, with separate companion victory records. See the [progression design and tests](./docs/design/survivor-restart/23-COLLECTION-MASTERY-AND-VOWS.md).
-- **Four forest challenges and visible preparation:** pick one starting keepsake before departure. Complete an altar, record two specializations, defeat the sovereign, or collect three distinct combat discoveries to earn keepsakes. The new First Light Bookmark grants +20% collected XP for the first 60 seconds; the other keepsakes offer health/movement/collection tradeoffs.
-- **Reasons to return:** companion unlocks, recent journeys, per-character records, discovered evolutions and a damage breakdown. Records are local to the current browser, with graceful storage failure handling.
-- **Informed recovery choices:** level-up screens show current health and the actual health after recovery, with a subtle highlight for available recovery at low health.
-- **Contact feedback from the first weapon:** directional hit sparks, brief enemy compression, directional defeat motion and layered contact sounds. Combat timing and damage are unchanged; reduced motion keeps contact markers without recoil. See the [impact pass](./docs/design/survivor-restart/14-IMPACT-FEEL.md).
-- **Attack weight:** four sword phases (anticipation, contact, follow-through and settling), character-specific casting, subtle idle breathing and a brief evolution celebration; evolved contact ornaments and sound layers; a bounded elite-defeat marker and finishing sound. See the [attack-weight record](./docs/design/survivor-restart/15-ATTACK-WEIGHT.md).
-- **Distinct player damage:** incoming-direction marks, brief body recoil, real HP-loss readout and trail, a steady invulnerability marker, and a foreground hurt sound. Movement and damage rules stay unchanged. See the [research and implementation](./docs/design/survivor-restart/16-PLAYER-DAMAGE-FEEDBACK.md).
-- **Combat readability and motion:** the companion stays above friendly effects and overlapping enemies; every enemy warning edge stays above the action. Travel-synced steps, grounded companion frames and gradual enemy windups add movement while dense fights show fewer floating numbers. See the [readability and motion record](./docs/design/survivor-restart/21-COMBAT-READABILITY-MOTION.md).
-- **Visible weapon growth:** the selected specialization and evolution keep their collection artwork in the HUD and later upgrades. Sword growth previews include the actual before/after attack interval; Ash's Dawn evolution also names the charged five-way return. Both carry through to the earned receipt. Small fixed sword, comet and crescent engravings distinguish evolved attacks; the chosen branch remains visible. See the [growth presentation record](./docs/design/survivor-restart/25-GROWTH-VISUAL-IDENTITY.md).
-- **Readable field decisions:** spores visibly bloom when damage becomes active; the existing giant footprint warms before impact. Healing fruits show direction, distance and their final ten seconds, including a matching field label. No larger warning areas or new damage rules. [Field readability verification](./docs/design/survivor-restart/43-FIELD-READABILITY.md).
-- **Boss hit readability:** the monarch's projectiles use barbed bark silhouettes and short ember wakes. Its health meter shows the remaining percentage and a brief band of recent real damage; each hit expires independently, freezes on pause and becomes immediate under reduced motion. Victory discoveries use completion copy.
-- **Build-aware guidance:** Ember's ability describes the selected fire specialization. Coal previews show the current burn change (12→18, or 22→33 after evolution), and equipped records show the active value. Evolution guidance follows owned weapons and explains when a new weapon is needed for the next path.
-- **Readable feedback:** three optional healing fruits, separate weapon sounds, enemy defeat reactions, keyboard/touch controls, pause, mute and reduced-motion support.
-
-## Run locally
-
-Use **Node.js 22** (the version used by CI) and npm.
+Node.js 22가 필요해요.
 
 ```sh
 npm ci
 npm run dev
 ```
 
-Open **[the local game](http://127.0.0.1:5173/)**. Move with WASD/arrows or the touch stick. Basic attacks are automatic. Earn and hold each companion’s signature charge, then use E/the signature touch button to release it (aim with your movement direction; standing keeps the last direction). Use Space/the breakthrough touch button for a directional breakthrough, Escape/P to pause and 1–3, Enter or a card to choose an upgrade. No backend, account, or environment secrets are required.
+`http://127.0.0.1:5173/`을 열면 돼요.
 
-## Verify and deploy
+고친 뒤에는 이 두 가지를 확인해요.
 
 ```sh
-# Core rules and browser scenarios (installed Chrome locally)
 npm run qa:survivor
-
-# GitHub Pages build, both entry URLs and saved-progress continuity
-GITHUB_PAGES=true npm run build
-npm run qa:survivor:production
 ```
 
-For CI-style browser checks, run `npx playwright install chromium` and prefix the QA commands with `CI=true`. Optional real-time runs and balance diagnostics are documented in the [development guide](./docs/survivor.md). Generated screenshots and diagnostics stay in ignored `output/` and `test-results/` directories. Browser checks do not establish physical-phone performance or human playtest results.
+```sh
+GITHUB_PAGES=true npm run build && npm run qa:survivor:production
+```
 
-Pushes to `main` run survivor QA and the Pages production checks before publishing `dist/` through GitHub Actions. Both the root URL and the existing `/survivor/` URL load the same game module. Keep both HTML shells in sync when changing the static HUD. The `ash-profile-v1` storage key and origin are unchanged, so existing companion unlocks, discoveries, records and preparation choices remain available.
+`main`에 올리면 GitHub Actions가 같은 검사를 통과한 뒤 공개 주소에 배포해요.
 
-## Repository
+## 더 알아보기
 
-- `src/survivor/`: game rules, Canvas rendering, controls, audio and interface.
-- `index.html` and `survivor/index.html`: current game and compatible existing entry.
-- `public/art/survivor/` and `public/fonts/`: game artwork and self-hosted Korean font.
-- `scripts/survivor-*`: unit, browser, production and balance checks.
-- `docs/survivor.md`: play and development guide.
-- `docs/design/survivor-restart/`: current chapter design and historical verification records.
+- [플레이·개발 안내](./docs/survivor.md) — 무기, 진화, 유물, 고유기의 정확한 규칙
+- [설계 기록 모음](./docs/design/survivor-restart/README.md) — 무엇을 왜 바꿨는지 순서대로
+- [그림 출처](./public/art/survivor/README.md) · [글꼴 출처와 라이선스](./public/fonts/README.md)
 
-The former React/Three.js Rune Drift prototype has been removed from the active source, dependencies, tests and deployment. It remains recoverable from Git history before the retirement commit; no separate legacy game is published. Older design records describe their original release checks and are historical evidence, not current setup instructions. See the [retirement record](./docs/design/survivor-restart/33-LEGACY-RETIREMENT.md) and [asset credits](./ASSET_CREDITS.md).
+Canvas 2D와 Vite로 만들었고 실행할 때 쓰는 외부 라이브러리는 없어요. 게임 코드는 `src/survivor/`에 있어요.

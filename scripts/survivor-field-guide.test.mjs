@@ -243,7 +243,7 @@ test('growth decisions distinguish acquisition, commitment, evolution and real r
   assert.equal(growthChoice(g,'dawn').action,'지금 진화하기');
   assert.equal(JSON.stringify(g),before);
   Object.assign(g.ranks,{sword:3,orbit:1});g.eliteKills=1;g.choices=['dawn','might','heal'];
-  assert.match(growthContext(g),/조건 완성 · 아래에서 진화하세요/);
+  assert.match(growthContext(g),/조건 완성 · 이번 선택에서 진화하세요/);
   assert.doesNotMatch(growthContext(g),/recipe-parts/);
 });
 

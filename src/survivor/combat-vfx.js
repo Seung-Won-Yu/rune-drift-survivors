@@ -71,39 +71,39 @@ export function drawSlash(ctx, effect, reduced = false) {
   const progress = Math.max(0, Math.min(1, effect.age / effect.life));
   const reach = Math.min(270, effect.range * .94);
   ctx.save(); ctx.translate(effect.x, effect.y - 28); ctx.rotate(effect.angle);
-  ctx.fillStyle = effect.empowered || effect.evolved ? '#fff0c5' : '#edc17d';
-  if (effect.precise) {
-    const side = effect.direction ?? 1;
-    const tip = reach * (reduced ? 1 : .86 + Math.min(1, progress * 3) * .14);
-    ctx.beginPath(); ctx.moveTo(18, -side * 10);
-    ctx.quadraticCurveTo(tip * .52, -side * 17, tip, side * 8);
-    ctx.lineTo(tip - 12, -side * 2);
-    ctx.quadraticCurveTo(tip * .48, -side * 9, 18, -side * 10);
-    ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = '#fff9e0'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(tip * .5, -side * 10);
-    ctx.quadraticCurveTo(tip * .76, -side * 6, tip - 3, side * 6); ctx.stroke();
-  } else if (effect.branch === 'duelist') {
-    const tip = reach * (reduced ? 1 : .78 + Math.min(1, progress * 3) * .22);
-    ctx.beginPath(); ctx.moveTo(16, 0); ctx.lineTo(tip - 12, -5); ctx.lineTo(tip, 0); ctx.lineTo(tip - 12, 5); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = '#fff9e0'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(24, 0); ctx.lineTo(tip - 4, 0); ctx.stroke();
+  // Three layers of one stroke: an ember body, a gold blade and a white edge.
+  // Added light makes the cut brighter than anything the lanterns touch.
+  const strong = effect.empowered || effect.evolved, side = effect.direction ?? 1, ease = 1 - (1 - progress) ** 2;
+  const layers = [[strong ? '#c8642c' : '#a9592c', 1.55, .55], [strong ? '#ffd27a' : '#f0b968', 1, .9], ['#fffbe8', .3, .95]];
+  const base = ctx.globalAlpha;
+  ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+  if (effect.precise || effect.branch === 'duelist') {
+    // A thrust: one long needle that opens at the hilt and closes at the tip.
+    const tip = reach * (reduced ? 1 : .8 + Math.min(1, progress * 3) * .2), bend = effect.precise ? side * 11 : 0, wide = (strong ? 13 : 10) * (1 - ease * .75);
+    for (const [color, size, alpha] of layers) {
+      ctx.globalAlpha = base * alpha; ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(14 + ease * tip * .35, -bend * .6);
+      ctx.quadraticCurveTo(tip * .62, -bend - side * wide * size, tip, bend * .4);
+      ctx.quadraticCurveTo(tip * .62, -bend + side * wide * size, 14 + ease * tip * .35, -bend * .6); ctx.fill();
+    }
   } else {
     const spread = Math.min(2.3, effect.halfAngle ?? (effect.branch === 'sweep' ? 2.3 : 1.28));
     const head = reduced ? .42 : -spread + Math.min(1, progress * 2.5) * spread * 2;
-    const tail = head - (effect.branch === 'sweep' ? 1.22 : .95);
-    const thickness = (effect.empowered ? 24 : effect.evolved ? 19 : 15) * (1 - progress * .65);
-    ctx.beginPath();
-    ctx.arc(0, 0, reach, tail, head);
-    ctx.quadraticCurveTo(Math.cos(head) * (reach - thickness * 1.8), Math.sin(head) * (reach - thickness * 1.8), Math.cos(tail) * (reach - 2), Math.sin(tail) * (reach - 2));
-    ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = '#fff8df'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(0, 0, reach - 1, head - .42, head); ctx.stroke();
-    if (!reduced) {
-      // Separated cut ribbons have air between them instead of a filled sector.
-      ctx.strokeStyle = '#dba655a0'; ctx.lineWidth = 1.5;
-      ctx.beginPath(); ctx.arc(0, 0, reach - 13, tail - .12, head - .24); ctx.stroke();
-      ctx.strokeStyle = '#fff2c5'; ctx.lineWidth = 3 * (1 - progress) + .5;
-      ctx.beginPath(); ctx.arc(0, 0, reach - 7, head - .24, head - .06); ctx.stroke();
+    const tail = head - (effect.branch === 'sweep' ? 1.22 : 1.05) * (1 - progress * .4);
+    const thickness = (effect.empowered ? 27 : effect.evolved ? 22 : 18) * (1 - progress * .7);
+    // Mirror the whole crescent on a backhand so alternating cuts read apart.
+    if (side < 0) ctx.scale(1, -1);
+    for (const [color, size, alpha] of layers) {
+      const depth = thickness * size, rim = reach - (1 - size) * 1.5;
+      ctx.globalAlpha = base * alpha; ctx.fillStyle = color; ctx.beginPath(); ctx.arc(0, 0, rim, tail, head);
+      // The inner edge swells just behind the leading point, like a drawn blade.
+      const lead = head - (head - tail) * .24;
+      ctx.quadraticCurveTo(Math.cos(lead) * (rim - depth * 2), Math.sin(lead) * (rim - depth * 2), Math.cos(tail) * rim, Math.sin(tail) * rim);
+      ctx.closePath(); ctx.fill();
+    }
+    if (!reduced) for (let i = 0; i < 4; i++) {
+      const angle = head - .12 - i * .2, r = reach - 10 - i * 5 - progress * 16;
+      ctx.globalAlpha = base * .8; ctx.strokeStyle = i % 2 ? '#ffd890' : '#ff9c54'; ctx.lineWidth = 2.2 * (1 - progress);
+      ctx.beginPath(); ctx.moveTo(Math.cos(angle) * r, Math.sin(angle) * r); ctx.lineTo(Math.cos(angle - .07) * r, Math.sin(angle - .07) * r); ctx.stroke();
     }
   }
   ctx.restore();

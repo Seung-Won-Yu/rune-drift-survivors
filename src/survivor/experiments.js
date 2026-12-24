@@ -22,6 +22,6 @@ export function experimentProgress(game) {
   const target = SPECIALIZATIONS[key];
   if (game.ranks[key]) return { key, state: 'complete', text: `${target.name} 선택 완료` };
   const other = Object.keys(SPECIALIZATIONS).find(id => SPECIALIZATIONS[id].weapon === target.weapon && game.ranks[id]);
-  if (other) return { key, state: 'changed', text: `${SPECIALIZATIONS[other].name}으로 방향을 바꿨습니다` };
+  if (other) return { key, state: 'changed', text: `${SPECIALIZATIONS[other].name}으로 방향을 바꿨어요` };
   return { key, state: 'preparing', text: `${target.name} · ${Math.min(SPECIALIZATION_RANK, game.ranks[target.weapon])}/${SPECIALIZATION_RANK}단계 · 레벨 ${SPECIALIZATION_LEVEL}부터 선택` };
 }

@@ -23,7 +23,7 @@ export const BOSS = {
 export const bossChargeLength = pattern => pattern?.length ?? BOSS.chargeLength;
 export function bossAttackLabel(boss, thornsActive = false) {
   if (!boss) return '';
-  if (boss.entrance > 0) return '재의 군주가 깨어납니다';
+  if (boss.entrance > 0) return '재의 군주가 깨어나요';
   // Recovery of the caster does not make its travelling projectiles safe.
   if ((!boss.pattern || boss.pattern.age >= BOSS.windup) && thornsActive &&
     !(boss.pattern?.kind === 'charge' && boss.pattern.age < BOSS.windup + BOSS.chargeDuration)) return '가시 잔류 · 탄 사이로 이동하세요';

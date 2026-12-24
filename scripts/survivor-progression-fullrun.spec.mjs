@@ -14,7 +14,7 @@ for (const [character, route, seed, vow, evolution, viewport] of [
     const goal = `evolution:${evolution}`;
     // A prior victory unlocks the opt-in vow. No combat values are changed.
     await page.addInitScript(({character, vow, goal}) => localStorage.setItem('ash-profile-v1', JSON.stringify({version:1, selected:character, runs:1, wins:1, bestTime:280, totalKills:600, vow, goal, characters:{[character]:{runs:1,wins:1}}})), {character, vow, goal});
-    await page.goto('/survivor/?qa');
+    await page.goto('/survivor/?qa');await page.waitForFunction(()=>document.body.dataset.art==='ready');
     await expect(page.locator('.experiment-plan')).toBeVisible();
     await page.evaluate(async ({character, route, seed, vow, goal}) => window.__ASH_QA__.prepareRun(character, route, seed, {vow, goal}), {character, route, seed, vow, goal});
     await page.getByRole('button', {name:'숲에 들어가기'}).click();

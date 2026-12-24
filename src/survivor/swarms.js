@@ -29,7 +29,7 @@ export function spawnOpening(game, spawn) {
   for (let i = 0; i < 6; i++) {
     const a = angle + (i - 2.5) * .38, radius = 155 + i % 2 * 35;
     const enemy = spawn(game, 0, false, { x: game.player.x + Math.cos(a) * radius, y: game.player.y + Math.sin(a) * radius });
-    if (enemy) enemy.xp = 1;
+    if (enemy) { enemy.xp = 1; enemy.bornAt = game.time; }
   }
 }
 
@@ -56,7 +56,7 @@ export function updateSwarms(game, dt, spawn, limit) {
     const offset = marching ? marchSlot(i, count, angle, gapSide) : {x:Math.cos(a)*radius,y:Math.sin(a)*radius};
     const enemy = spawn(game, 0, false, { x: game.player.x + offset.x, y: game.player.y + offset.y });
     if (marching) enemy.march = {x:-Math.cos(angle),y:-Math.sin(angle),until:game.time+MARCH_SECONDS};
-    enemy.swarm = at;
+    enemy.swarm = at; enemy.bornAt = game.time;
     // One-hit fodder at rank two; a crowd rather than a wall of hit points.
     enemy.hp = enemy.maxHp = (12 + at * .055) * (game.vow === 'mist' ? 1.15 : 1);
     enemy.speed = speed;

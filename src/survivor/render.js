@@ -1,13 +1,12 @@
 import { reduceMotion } from './preferences.js';
 import { drawBurst } from './burst-art.js';
-import { bladeMotion } from './blade-chain.js';
 import { SIGNATURES } from './signature.js';
-import { impactPose, attackPose, companionActionPose, hurtFeedback, companionFacing, combatKick } from './impact.js';
-import { GIANT, huntRule } from './enemies.js';
-import { heroGait, enemyMotion } from './motion.js';
+import { impactPose, companionActionPose, hurtFeedback, companionFacing, combatKick, contactKick } from './impact.js';
+import { sporeRule } from './enemies.js';
+import { enemyMotion } from './motion.js';
 import { drawEnemyGround, drawEnemyWarnings } from './enemy-render.js';
 import { ENCOUNTERS } from './encounters.js';
-import { orbitPositions, SLAM } from './game.js';
+import { orbitPositions } from './game.js';
 import { BOSS } from './boss.js';
 import { nearestRecovery, recoveryTimeLeft, RECOVERY } from './field.js';
 import { evolutionFeedback, evolutionFrame } from './evolution-feedback.js';
@@ -17,80 +16,60 @@ import { companionFrame, creatureFrame, remnantFrame, bossFrame, bossRemnantFram
 import { drawBossThorn, drawBossRelease } from './boss-ink.js';
 import { createActorPainter } from './actor-art.js';
 import { drawSlash, drawProjectile, drawOrbitWake, drawSlamImpact, drawEmberBurst, drawLaunch, drawRuneTouch, drawFinish, actionEffectFrame } from './combat-vfx.js';
-import { createForestLight } from './forest-light.js';
-export async function loadArt(base, onProgress = () => {}) {
-  let loaded = 0;
-  const total = 12;
-  onProgress(loaded, total);
-  const load = (name, extension = 'png') => new Promise((resolve, reject) => {
-    const image = new Image();
-    image.onload = () => { onProgress(++loaded, total); resolve(image); };
-    image.onerror = () => reject(new Error(`${name} 이미지를 불러오지 못했습니다.`));
-    image.src = `${base}art/survivor/${name}.${extension}`;
-  });
-  const [ash, ember, grove, enemies, boss, ground, ashMotion, houndMotion, giantMotion, emberMotion, groveMotion, bossMotion] = await Promise.all([load('hero-ash'), load('hero-ember'), load('hero-grove'), load('enemies'), load('ash-sovereign'), load('forest-ground-v1', 'webp'), load('hero-ash-motion-v1', 'webp'), load('hound-motion-v1', 'webp'), load('giant-motion-v1', 'webp'), load('hero-ember-motion-v1', 'webp'), load('hero-grove-motion-v1', 'webp'), load('ash-sovereign-motion-v1', 'webp')]);
-  return {
-    heroes: {
-      ash,
-      ember,
-      grove
-    },
-    enemies,
-    boss,
-    ground,
-    motion: { ash: ashMotion, hound: houndMotion, giant: giantMotion, ember: emberMotion, grove: groveMotion, boss: bossMotion }
-  };
-}
-const noise = (x, y) => {
-  const t = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
-  return t - Math.floor(t);
+import { createForestLight, nightSky } from './forest-light.js';
+import { sceneryIn, drawScenery, lampOf, noise } from './forest-props.js';
+import { createGems, drawPickup } from './gem-art.js';
+import { drawKillSparks } from './kill-art.js';
+// Ordered by when a run needs them: the ground, the first enemies, then the rest.
+const BATTLE_ART = {
+  ground: 'forest-ground-v1', props: 'forest-props-v1', mushroom: 'mushroom-v1', hound: 'hound-motion-v1', giant: 'giant-motion-v1',
+  ash: 'hero-ash-motion-v1', ember: 'hero-ember-motion-v1', grove: 'hero-grove-motion-v1', boss: 'ash-sovereign-motion-v1'
 };
-function makeGround(image) {
-  const tile = document.createElement('canvas');
-  tile.width = tile.height = 512;
-  const c = tile.getContext('2d');
-  if (image) {
-    c.drawImage(image, 0, 0, 512, 512);
-    return tile;
+export async function loadArt(base, onProgress = () => {}) {
+  const names = Object.entries(BATTLE_ART);
+  let loaded = 0;
+  onProgress(loaded, names.length);
+  const load = (name, retry = true) => new Promise((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => resolve(image);
+    // One dropped request on a weak connection should not end the visit.
+    image.onerror = () => retry ? load(name, false).then(resolve, reject) : reject(new Error(`${name} 이미지를 불러오지 못했어요.`));
+    image.src = `${base}art/survivor/${name}.webp`;
+  });
+  const images = Object.fromEntries(await Promise.all(names.map(async ([key, name]) => {
+    const image = await load(name);
+    onProgress(++loaded, names.length);
+    return [key, image];
+  })));
+  const { ground, props, mushroom, ...motion } = images;
+  return { ground, props, mushroom, motion };
+}
+// Pose baking is the one long task after download. Spread it over idle slices so
+// the lobby keeps responding, then share the result with every later renderer.
+export async function prepareArt(art) {
+  art.actor = await createActorPainter.gradual(art.motion);
+  return art;
+}
+const GROUND_UNITS = 512;
+const FONT = '"Ash Interface", "Ash Interface Extra", system-ui, sans-serif';
+// Four walking poses for the mushroom, the only creature without a motion atlas.
+function createMushroom(image) {
+  const frames = new Map(), cell = image.naturalWidth / 4;
+  for (const size of [64, 64 * 1.45]) for (let col = 0; col < 4; col++) for (const flash of [false, true]) {
+    const frame = document.createElement('canvas'); frame.width = frame.height = Math.ceil(size * 3);
+    const ink = frame.getContext('2d'); ink.imageSmoothingQuality = 'high';
+    if (flash) ink.filter = 'brightness(1.5)';
+    ink.drawImage(image, col * cell, 0, cell, image.naturalHeight, 0, 0, frame.width, frame.height);
+    if (flash) { ink.filter = 'none'; ink.globalCompositeOperation = 'source-atop'; ink.fillStyle = '#fff3dc99'; ink.fillRect(0, 0, frame.width, frame.height); }
+    frames.set(`${size > 64}:${col}:${flash}`, frame);
   }
-  c.fillStyle = '#34453a';
-  c.fillRect(0, 0, 512, 512);
-  for (let i = 0; i < 180; i++) {
-    const x = noise(i, 1) * 512,
-      y = noise(i, 2) * 512,
-      r = 8 + noise(i, 3) * 36;
-    c.fillStyle = ['#314136', '#37483b', '#3a4b3b', '#3e4b38'][i % 4];
-    c.beginPath();
-    c.ellipse(x, y, r, r * .45, noise(i, 4) * 6, 0, Math.PI * 2);
-    c.fill();
-  }
-  for (let i = 0; i < 90; i++) {
-    const x = noise(i, 9) * 512,
-      y = noise(i, 10) * 512;
-    c.strokeStyle = i % 3 ? '#465a42' : '#283e34';
-    c.lineWidth = 1.5;
-    c.beginPath();
-    c.moveTo(x - 3, y);
-    c.lineTo(x - 4, y - 5);
-    c.moveTo(x, y);
-    c.lineTo(x + 1, y - 8);
-    c.moveTo(x + 3, y);
-    c.lineTo(x + 5, y - 4);
-    c.stroke();
-  }
-  for (let i = 0; i < 24; i++) {
-    const x = noise(i, 6) * 512,
-      y = noise(i, 7) * 512;
-    c.fillStyle = '#293c33';
-    c.beginPath();
-    c.ellipse(x, y, 4, 2, 0, 0, 7);
-    c.fill();
-    c.fillStyle = '#56614c';
-    c.beginPath();
-    c.ellipse(x, y - 2, 3, 2, 0, 0, 7);
-    c.fill();
-  }
-  return tile;
+  return (ctx, col, x, y, size, { flip = false, flash = false, pose = {} } = {}) => {
+    ctx.save();
+    ctx.translate(x + (pose.x || 0), y + (pose.y || 0));
+    ctx.scale(flip ? -1 : 1, 1); ctx.rotate(pose.tilt || 0); ctx.scale(pose.sx || 1, pose.sy || 1);
+    ctx.drawImage(frames.get(`${size > 64}:${col}:${flash}`), -size * .48, -size * .89, size, size);
+    ctx.restore();
+  };
 }
 export function createRenderer(canvas, art, preferences = {motion: 'system', damageNumbers: true}) {
   const ctx = canvas.getContext('2d', {
@@ -100,55 +79,57 @@ export function createRenderer(canvas, art, preferences = {motion: 'system', dam
     height = 0,
     dpr = 1,
     scale = 1;
-  const ground = makeGround(art.ground);
-  const actor = art.motion ? createActorPainter(art.motion) : null;
-  let evolution = null;
-  const pattern = ctx.createPattern(ground, 'repeat');
-  const forestLight = ctx.createPattern(createForestLight(), 'repeat');
-  // Canvas filters can force expensive software raster passes per actor. Bake
-  // the identical hit tint once per atlas and keep drawing ordinary sprites.
-  const hitArt = new Map();
-  for (const image of [...Object.values(art.heroes), art.enemies, art.boss]) {
-    const tinted = document.createElement('canvas');
-    tinted.width = image.naturalWidth;
-    tinted.height = image.naturalHeight;
-    const tint = tinted.getContext('2d');
-    tint.filter = 'brightness(1.65)';
-    tint.drawImage(image, 0, 0);
-    hitArt.set(image, tinted);
-  }
-  // Enemy frames are reused hundreds of times. Downsample each normal/hit
-  // frame once at 3x world resolution, above the maximum 2.4x screen scale.
-  const enemyFrames = new Map();
-  for (let row = 0; row < 3; row++) for (const factor of [1, 1.45]) for (let col = 0; col < 4; col++) for (const flash of [false, true]) {
-    const size = [64, 72, 86][row] * factor;
-    const frame = document.createElement('canvas');
-    frame.width = frame.height = Math.ceil(size * 3);
-    const ink = frame.getContext('2d');
-    ink.imageSmoothingQuality = 'high';
-    const cw = art.enemies.naturalWidth / 4, ch = art.enemies.naturalHeight / 3;
-    ink.drawImage(flash ? hitArt.get(art.enemies) : art.enemies, col * cw, row * ch, cw, ch, 0, 0, frame.width, frame.height);
-    enemyFrames.set(`${row}:${col}:${size}:${flash}`, frame);
-  }
-  const vignette = document.createElement('canvas');
+  const actor = art.actor ?? createActorPainter(art.motion);
+  const mushroom = createMushroom(art.mushroom);
+  const light = createForestLight(), gems = createGems();
+  const groundTile = document.createElement('canvas');
+  let evolution = null, pattern = null, detail = 3, slow = 0, seen = 0, lastFrame = 0;
   const systemMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const reduced = {get matches() { return reduceMotion(preferences, systemMotion.matches); }};
   function resize() {
     width = canvas.clientWidth;
     height = canvas.clientHeight;
-    dpr = Math.min(devicePixelRatio || 1, 2);
+    dpr = Math.min(devicePixelRatio || 1, detail);
     canvas.width = Math.round(width * dpr);
     canvas.height = Math.round(height * dpr);
-    scale = Math.min(1.2, Math.max(.68, Math.min(width / 800, height / 680)));
-    vignette.width = Math.round(width * dpr);
-    vignette.height = Math.round(height * dpr);
-    const shade = vignette.getContext('2d');
-    shade.scale(dpr, dpr);
-    const gradient = shade.createRadialGradient(width / 2, height * .53, Math.min(width, height) * .22, width / 2, height * .5, Math.max(width, height) * .65);
-    gradient.addColorStop(0, '#08150b00');
-    gradient.addColorStop(1, '#07110eb0');
-    shade.fillStyle = gradient;
-    shade.fillRect(0, 0, width, height);
+    scale = Math.min(1.5, Math.max(.74, Math.min(width / 800, height / 680)));
+    // Bake the painted floor at exactly one source pixel per screen pixel, so it
+    // is never shrunk to a thumbnail first and enlarged again on dense screens.
+    const size = Math.max(256, Math.min(art.ground.naturalWidth, Math.round(GROUND_UNITS * scale * dpr)));
+    if (groundTile.width !== size || !pattern) {
+      groundTile.width = groundTile.height = size;
+      const ink = groundTile.getContext('2d'); ink.imageSmoothingQuality = 'high';
+      ink.drawImage(art.ground, 0, 0, size, size);
+      pattern = ctx.createPattern(groundTile, 'repeat');
+      pattern.setTransform(new DOMMatrix().scale(GROUND_UNITS / size));
+    }
+  }
+  // Start at the screen's own density. Only a device that keeps missing frames
+  // falls back, and never below the former limit of two.
+  function watchPace(now) {
+    const gap = now - lastFrame; lastFrame = now;
+    if (dpr <= 2 || !(gap > 0) || gap > 250) return;
+    seen++; if (gap > 26) slow++;
+    if (seen < 120) return;
+    if (slow > 60) { detail = 2; resize(); }
+    seen = slow = 0;
+  }
+  const dangerEdge = document.createElement('canvas'); dangerEdge.width = dangerEdge.height = 128;
+  {
+    const ink = dangerEdge.getContext('2d'), rim = ink.createRadialGradient(64, 64, 54, 64, 64, 90);
+    rim.addColorStop(0, '#b8282800'); rim.addColorStop(.5, '#c02c2a40'); rim.addColorStop(1, '#d23a34'); ink.fillStyle = rim; ink.fillRect(0, 0, 128, 128);
+  }
+  // A few pale motes drift over the dark. They are warm and tiny, never the
+  // cyan of experience or the red of a threat.
+  function drawFireflies(game, left, top, w, h) {
+    const cell = 210;
+    for (let gx = Math.floor(left / cell); gx <= (left + w) / cell; gx++) for (let gy = Math.floor(top / cell); gy <= (top + h) / cell; gy++) {
+      const n = noise(gx + 7, gy - 3); if (n < .42) continue;
+      const t = game.time * (.25 + n * .3) + n * 40, beat = Math.max(0, Math.sin(t * 2.2));
+      if (beat < .05) continue;
+      const x = (gx + noise(gy, gx)) * cell + Math.sin(t) * 34, y = (gy + n) * cell + Math.cos(t * .8) * 22 - 30;
+      light.halo(ctx, x, y, 11, beat * .5); ctx.globalAlpha = beat * .9; ctx.fillStyle = '#ffeeb0'; ctx.fillRect(x - .8, y - .8, 1.6, 1.6);
+    }
   }
   function shadow(x, y, rx, ry) {
     ctx.fillStyle = '#06171070';
@@ -156,60 +137,12 @@ export function createRenderer(canvas, art, preferences = {motion: 'system', dam
     ctx.ellipse(x, y, rx, ry, 0, 0, 7);
     ctx.fill();
   }
-  const heroFrames = new Map(Object.values(art.heroes).map(image => [image, new Map()]));
-  function heroFrame(image, col, row, sx, sy, sw, ch, cw, size) {
-    const frames = heroFrames.get(image), key = `${row}:${col}`;
-    if (frames.has(key)) return frames.get(key);
-    const frame = document.createElement('canvas');
-    frame.width = Math.ceil(sw / cw * size * 3); frame.height = Math.ceil(ch / cw * size * 3);
-    const ink = frame.getContext('2d', { willReadFrequently: true });
-    ink.imageSmoothingQuality = 'high'; ink.drawImage(image, sx, sy, sw, ch, 0, 0, frame.width, frame.height);
-    // Align the last solid row to the world foot point; ignore isolated alpha fringes.
-    const pixels = ink.getImageData(0, 0, frame.width, frame.height).data;
-    let foot = frame.height - 1;
-    for (; foot > 0; foot--) {
-      let solid = 0;
-      for (let x = 0; x < frame.width; x++) if (pixels[(foot * frame.width + x) * 4 + 3] >= 128) solid++;
-      if (solid >= 3) break;
-    }
-    const outline = document.createElement('canvas');
-    outline.width = frame.width + 18; outline.height = frame.height + 18;
-    const border = outline.getContext('2d');
-    for (const [radius, color] of [[9, '#10251f'], [4, '#f2dcb0']]) {
-      const mask = document.createElement('canvas'); mask.width = outline.width; mask.height = outline.height;
-      const edge = mask.getContext('2d');
-      for (let i = 0; i < 8; i++) edge.drawImage(frame, 9 + Math.cos(i * Math.PI / 4) * radius, 9 + Math.sin(i * Math.PI / 4) * radius);
-      edge.globalCompositeOperation = 'source-in'; edge.fillStyle = color; edge.fillRect(0, 0, mask.width, mask.height);
-      border.drawImage(mask, 0, 0);
-    }
-    const cached = { frame, outline, foot }; frames.set(key, cached); return cached;
-  }
-  function sprite(image, col, row, rows, x, y, size, flip = false, flash = false, attack = false, pose = {}) {
-    const cw = image.naturalWidth / 4,
-      sy = pose.rows ? pose.rows[row] : row * image.naturalHeight / rows,
-      ch = pose.rows ? pose.rows[row + 1] - sy : image.naturalHeight / rows;
-    const edges = pose.edges ?? (attack ? [0, 313, 657, 984, 1254].map(n => n * image.naturalWidth / 1254) : null);
-    const sx = edges ? edges[col] : col * cw,
-      sw = edges ? edges[col + 1] - sx : cw,
-      drawHeight = pose.proportional ? size * ch / cw : size;
-    const hero = heroFrames.has(image) ? heroFrame(image, col, row, sx, sy, sw, ch, cw, size) : null;
-    ctx.save();
-    ctx.translate(x + (pose.x || 0), y + (pose.y || 0));
-    ctx.scale(flip ? -1 : 1, 1);
-    ctx.rotate(pose.tilt || 0);
-    ctx.scale(pose.sx || 1, pose.sy || 1);
-    const cached = image === art.enemies && !edges && !pose.rows ? enemyFrames.get(`${row}:${col}:${size}:${flash}`) : null;
-    if (hero) {
-      const drawX = -size * .48 + (sx - col * cw) * size / cw, drawY = -hero.foot / 3;
-      ctx.drawImage(hero.outline, drawX - 3, drawY - 3, hero.outline.width / 3, hero.outline.height / 3);
-      if (flash) ctx.drawImage(hitArt.get(image), sx, sy, sw, ch, drawX, drawY, hero.frame.width / 3, hero.frame.height / 3);
-      else ctx.drawImage(hero.frame, drawX, drawY, hero.frame.width / 3, hero.frame.height / 3);
-    } else if (cached) ctx.drawImage(cached, -size * .48, -drawHeight * (pose.anchor ?? .89), size, drawHeight);
-    else {
-      if (flash) ctx.imageSmoothingQuality = 'high';
-      ctx.drawImage(flash ? hitArt.get(image) : image, sx, sy, sw, ch, -size * .48 + (sx - col * cw) * size / cw, -drawHeight * (pose.anchor ?? .89), sw / cw * size, drawHeight);
-    }
-    ctx.restore();
+  // Labels keep a readable size when a phone shows the world smaller.
+  const lettering = (size, least = 12) => `700 ${Math.max(size, least / scale)}px ${FONT}`;
+  function label(text, x, y, color, size = 13, least = 12, edge = '#0b151bee') {
+    ctx.font = lettering(size, least); ctx.textAlign = 'center'; ctx.lineJoin = 'round';
+    ctx.strokeStyle = edge; ctx.lineWidth = Math.max(3.5, 3 / scale);
+    ctx.strokeText(text, x, y); ctx.fillStyle = color; ctx.fillText(text, x, y);
   }
   function drawPlayer(game, hurt) {
     const p = game.player;
@@ -222,65 +155,54 @@ export function createRenderer(canvas, art, preferences = {motion: 'system', dam
     ctx.beginPath();
     ctx.ellipse(p.x, p.y + 1, 19, 8, 0, 0, 7);
     ctx.stroke();
-    let row = 0,
-      frame = p.moving ? Math.floor(p.walk * 7) % 4 : 0;
-    if (p.cast > 0) {
-      row = 1;
-      frame = p.cast > .3 ? 0 : p.cast > .2 ? 1 : p.cast > .1 ? 2 : 3;
-    }
-    if (game.swing) {
-      row = 1;
-      const {age} = bladeMotion(game.swing);
-      frame = age < .18 ? 0 : age < .26 ? 1 : age < .4 ? 2 : 3;
-    }
-    let pose = row === 0 ? heroGait(game, reduced.matches) : attackPose(game, reduced.matches);
-    if (p.hurt > 0) {
-      row = 2;
-      frame = p.hurt > .12 ? 1 : 0;
-      pose = hurt?.pose ?? {};
-    }
-    if (game.outcome === 'defeat') {
-      row = 2;
-      frame = (p.deathAge ?? 0) < .3 ? 2 : 3;
-      pose = {};
-    }
-    const atlas = game.characterId === 'ash' ? {
-      rows: [0, 440, 835, 1254],
-      edges: row === 1 ? [0, 307, 634, 962, 1254] : undefined,
-    } : game.characterId === 'ember' ? {
-      rows: [0, 440, 835, 1254],
-      edges: row === 1 ? [0, 313, 627, 964, 1254] : undefined,
-    } : {
-      rows: [0, 480, 860, 1254],
-    };
     // Keep the player visible during escape; protection is a steady foot marker.
     if (p.invincible > 0 && game.phase !== 'ended') {
       ctx.strokeStyle = '#ffe5bd'; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.ellipse(p.x, p.y + 2, 23, 10, 0, 0, Math.PI * 2); ctx.stroke();
     }
-    if (actor && art.motion[game.characterId]) {
-      const recoil = hurt?.pose ?? {};
-      const action = p.hurt > 0 ? { x: (recoil.x ?? 0) * .45, y: (recoil.y ?? 0) * .45 }
-        : companionActionPose(game, reduced.matches);
-      actor(ctx, game.characterId, companionFrame(game, reduced.matches), p.x, p.y, { flip: facing < 0, flash: p.hurt > .16,
-        pose: action });
-    } else sprite(art.heroes[game.characterId], frame, row, 3, p.x, p.y, 88, facing < 0, p.hurt > 0, false, {
-      ...pose,
-      ...atlas,
-      proportional: true
-    });
+    const recoil = hurt?.pose ?? {};
+    const pose = p.hurt > 0 ? { x: (recoil.x ?? 0) * .45, y: (recoil.y ?? 0) * .45 } : companionActionPose(game, reduced.matches);
+    actor(ctx, game.characterId, companionFrame(game, reduced.matches), p.x, p.y, { flip: facing < 0, flash: p.hurt > .16, pose });
     ctx.globalAlpha = 1;
   }
+  // Everything that gives light, in the same camera as the world.
+  function gatherLight(game, sky, scenery, camera, view) {
+    const p = game.player, near = (o, reach) => Math.abs(o.x - p.x) < view.w / 2 + reach && Math.abs(o.y - p.y) < view.h / 2 + reach;
+    const flicker = (id, depth) => reduced.matches ? 1 : 1 - depth + depth * Math.sin(game.time * 5.3 + id) * Math.sin(game.time * 3.1 + id * 2);
+    light.begin(width, height, sky);
+    light.camera(...camera);
+    light.add('lantern', p.x, p.y - 20, 360, .72 * flicker(0, .025));
+    for (const prop of scenery) {
+      const lamp = lampOf(prop);
+      if (lamp) light.add('lantern', lamp.x, lamp.y + 24, 210, .78 * flicker(prop.x, .07));
+    }
+    for (const gem of game.gems) if (near(gem, 30)) light.add('loot', gem.x, gem.y, gem.value >= 8 ? 54 : 34, .85);
+    for (const s of game.supplies) light.add('fire', s.x, s.y, 120, .7);
+    for (const e of game.encounters) if (['available', 'active'].includes(e.state) && near(e, 200)) light.add(e.kind === 'altar' ? 'moss' : 'blood', e.x, e.y - 16, 190, .75);
+    // Damage areas warm the floor beneath actors; their edges are drawn later.
+    for (const s of game.spores) light.add('moss', s.x, s.y, sporeRule(s).radius * 1.35, .4);
+    for (const e of game.enemies) {
+      if (e.boss) light.add('blood', e.x, e.y - 40, 270, .9 * flicker(1, .06));
+      else if (e.elite) light.add('fire', e.x, e.y - 20, 130, .5);
+      else if (e.burn?.until > game.time && near(e, 60)) light.add('fire', e.x, e.y - 20, 70, .55);
+      if (e.slam && !e.slam.hit) light.add('blood', e.slam.x, e.slam.y, (e.slam.radius ?? 80) * 1.4, .55);
+    }
+    for (const s of game.shots) if (near(s, 90)) light.add(s.kind === 'crescent' ? 'blade' : s.kind === 'rune-burst' ? 'rune' : 'fire', s.x, s.y, s.charged || s.blast ? 120 : 84, .8);
+    for (const t of game.thorns) light.add('blood', t.x, t.y, 70, .7);
+    for (const r of game.remnants) if (near(r, 90)) light.add(r.boss ? 'blood' : 'fire', r.x, r.y - 16, r.boss ? 330 : 86, .8 * Math.max(0, 1 - r.age / r.life));
+    light.apply(ctx, dpr);
+  }
   function render(game, now = 0) {
+    watchPace(now);
     if (width !== canvas.clientWidth || height !== canvas.clientHeight) resize();
     const p = game.player;
     const hurt = hurtFeedback(game, reduced.matches);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.fillStyle = '#26382e';
-    ctx.fillRect(0, 0, width, height);
+    ctx.imageSmoothingQuality = 'high';
     ctx.save();
-    const kick = combatKick(game,reduced.matches);
-    ctx.translate(width / 2 + kick.x, height * .53 + kick.y);
+    const crowdKick = combatKick(game, reduced.matches), bladeKick = contactKick(game, reduced.matches);
+    const camera = [width / 2 + crowdKick.x + bladeKick.x, height * .53 + crowdKick.y + bladeKick.y, scale, p.x, p.y];
+    ctx.translate(camera[0], camera[1]);
     ctx.scale(scale, scale);
     ctx.translate(-p.x, -p.y);
     const viewW = width / scale,
@@ -292,101 +214,38 @@ export function createRenderer(canvas, art, preferences = {motion: 'system', dam
     const pendingDamage = game.effects.filter(e => e.kind === 'damage');
     const damageLabels = crowded || pendingDamage.length > 8 ? new Set(pendingDamage
       .sort((a, b) => (a.x - p.x) ** 2 + (a.y - p.y) ** 2 - ((b.x - p.x) ** 2 + (b.y - p.y) ** 2)).slice(0, 8)) : null;
+    const visible = (o, x = 120, y = 150) => Math.abs(o.x - p.x) <= viewW / 2 + x && Math.abs(o.y - p.y) <= viewH / 2 + y;
     ctx.fillStyle = pattern;
     ctx.fillRect(left - 50, top - 50, viewW + 100, viewH + 100);
-    ctx.fillStyle = forestLight;
-    ctx.fillRect(left - 50, top - 50, viewW + 100, viewH + 100);
-    // Low-contrast stepping stones and flower clusters repeat in world coordinates.
-    const spacing = 340;
-    for (let gx = Math.floor(left / spacing) - 1; gx <= (left + viewW) / spacing + 1; gx++) for (let gy = Math.floor(top / spacing) - 1; gy <= (top + viewH) / spacing + 1; gy++) {
-      const x = gx * spacing + noise(gx, gy) * 90,
-        y = gy * spacing + noise(gy, gx) * 100;
-      if (noise(gx + 30, gy) > .48) {
-        ctx.fillStyle = '#2b3d3270';
-        ctx.beginPath();
-        ctx.ellipse(x, y, 49, 24, .3, 0, 7);
-        ctx.fill();
-        for (let i = 0; i < 5; i++) {
-          ctx.fillStyle = i % 2 ? '#80714b88' : '#c3aa6880';
-          ctx.beginPath();
-          ctx.arc(x + noise(i + gx, gy) * 40 - 20, y + noise(i + gy, gx) * 22 - 11, 1.5, 0, 7);
-          ctx.fill();
-        }
-      } else {
-        shadow(x, y + 6, 21, 9);
-        ctx.fillStyle = '#4a594b';
-        ctx.beginPath();
-        ctx.moveTo(x - 20, y);
-        ctx.lineTo(x - 10, y - 13);
-        ctx.lineTo(x + 12, y - 15);
-        ctx.lineTo(x + 23, y - 3);
-        ctx.lineTo(x + 14, y + 6);
-        ctx.lineTo(x - 11, y + 7);
-        ctx.closePath();
-        ctx.strokeStyle = '#1d302a'; ctx.lineWidth = 1.5; ctx.stroke();
-        ctx.fill();
-        ctx.strokeStyle = '#89916a';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(x - 10, y - 13);
-        ctx.lineTo(x + 12, y - 15);
-        ctx.lineTo(x + 22, y - 3);
-        ctx.stroke();
-      }
-    }
-    // A quiet arrival circle is scenery, never a mission marker.
-    ctx.strokeStyle = '#92a78318';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.arc(0, 0, 88, 0, 7);
-    ctx.stroke();
-    ctx.strokeStyle = '#92a7830d';
-    ctx.beginPath();
-    ctx.arc(0, 0, 104, 0, 7);
-    ctx.stroke();
+    const scenery = sceneryIn(left, top, left + viewW, top + viewH);
+    for (const prop of scenery) drawScenery(ctx, art.props, prop);
     drawEnemyGround(ctx, game);
-    for (const gem of game.gems) {
-      const size = gem.value >= 8 ? 7 : 4;
-      const bob = reduced.matches ? 0 : Math.sin(gem.age * 3) * 1.5;
-      shadow(gem.x, gem.y + 2, size + 2, 2);
-      ctx.fillStyle = gem.value >= 8 ? '#bde9ed' : '#89d2ec';
-      ctx.strokeStyle = '#244e60';
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.moveTo(gem.x, gem.y - size - 3 + bob);
-      ctx.lineTo(gem.x + size, gem.y - 3 + bob);
-      ctx.lineTo(gem.x, gem.y + size - 3 + bob);
-      ctx.lineTo(gem.x - size, gem.y - 3 + bob);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-    }
+    for (const gem of game.gems) if (visible(gem, 20, 40)) gems.draw(ctx, gem, reduced.matches);
     for (const event of game.encounters) {
       if (!['available', 'active'].includes(event.state)) continue;
       const meta = ENCOUNTERS[event.kind];
       if (Math.abs(event.x-p.x) > viewW/2+120 || Math.abs(event.y-p.y) > viewH/2+120) continue;
       ctx.save(); ctx.translate(event.x, event.y);
       ctx.strokeStyle = meta.color; ctx.lineWidth = 2;
-      ctx.fillStyle = event.kind === 'altar' ? '#8bd7b40e' : '#d79cc51a';
-      ctx.setLineDash([6,8]); ctx.beginPath(); ctx.arc(0,0,meta.radius,0,Math.PI*2); ctx.fill(); ctx.stroke(); ctx.setLineDash([]);
-      if (event.state === 'active') { ctx.lineWidth=5; ctx.beginPath(); ctx.arc(0,0,meta.radius,-Math.PI/2,-Math.PI/2+Math.PI*2*Math.min(1,event.progress/meta.duration)); ctx.stroke(); }
-      shadow(0,5,35,13);
+      ctx.fillStyle = event.kind === 'altar' ? '#8bd7b412' : '#d79cc51a';
+      ctx.setLineDash([3, 9]); ctx.lineCap = 'round'; ctx.beginPath(); ctx.arc(0, 0, meta.radius, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.setLineDash([]);
+      if (event.state === 'active') { ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(0, 0, meta.radius, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, event.progress / meta.duration)); ctx.stroke(); }
       if (event.kind === 'altar') {
-        ctx.fillStyle='#405f52';ctx.strokeStyle='#152a24';ctx.lineWidth=3;
-        ctx.beginPath();ctx.moveTo(-28,4);ctx.lineTo(-19,-27);ctx.lineTo(19,-27);ctx.lineTo(28,4);ctx.closePath();ctx.fill();ctx.stroke();
-        ctx.fillStyle='#b2e1cc';ctx.beginPath();ctx.moveTo(0,-50);ctx.lineTo(11,-35);ctx.lineTo(0,-20);ctx.lineTo(-11,-35);ctx.closePath();ctx.fill();
-        ctx.strokeStyle='#d8f5e5';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-16,-11);ctx.lineTo(16,-11);ctx.stroke();
+        drawScenery(ctx, art.props, { kind: 'pillar', x: -52, y: 10, flip: false }); drawScenery(ctx, art.props, { kind: 'pillar', x: 52, y: 10, flip: true });
+        drawScenery(ctx, art.props, { kind: 'slab', x: 0, y: 12, flip: false });
       } else {
-        ctx.fillStyle='#65485c';ctx.strokeStyle='#231e2a';ctx.lineWidth=3;ctx.fillRect(-26,-31,52,34);ctx.strokeRect(-26,-31,52,34);
-        ctx.strokeStyle='#d7aed0';ctx.beginPath();ctx.moveTo(-26,-17);ctx.lineTo(26,-17);ctx.stroke();ctx.fillStyle='#edd4a1';ctx.fillRect(-4,-20,8,13);
+        // A bound chest: curved lid, iron bands and light leaking from the seam.
+        shadow(0, 6, 36, 12);
+        ctx.lineJoin = 'round'; ctx.strokeStyle = '#17101c'; ctx.lineWidth = 4;
+        ctx.fillStyle = '#5b3a34'; ctx.beginPath(); ctx.rect(-28, -20, 56, 24); ctx.stroke(); ctx.fill();
+        ctx.fillStyle = '#74493c'; ctx.beginPath(); ctx.moveTo(-30, -20); ctx.quadraticCurveTo(-29, -44, 0, -45); ctx.quadraticCurveTo(29, -44, 30, -20); ctx.closePath(); ctx.stroke(); ctx.fill();
+        ctx.fillStyle = '#8f7a63'; for (const x of [-20, 14]) { ctx.fillRect(x, -41, 6, 21); ctx.fillRect(x, -18, 6, 22); }
+        ctx.fillStyle = '#f3b6ff'; ctx.fillRect(-29, -21, 58, 3);
+        ctx.fillStyle = '#e8c274'; ctx.beginPath(); ctx.arc(0, -17, 6, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#2b1a28'; ctx.fillRect(-1, -19, 2, 5);
       }
-      ctx.font='bold 12px system-ui';ctx.textAlign='center';ctx.strokeStyle='#16231d';ctx.lineWidth=4;
-      const label=event.state==='active' ? `${meta.name} · ${Math.ceil(meta.duration-event.progress)}초` : meta.name;
-      ctx.strokeText(label,0,meta.radius+19);ctx.fillStyle=meta.color;ctx.fillText(label,0,meta.radius+19);ctx.restore();
+      ctx.restore();
     }
     for (const supply of game.supplies) {
-      const remaining = recoveryTimeLeft(supply);
-      const label = `+${RECOVERY.amount}${remaining <= 10 ? ` · ${remaining}초` : ''}`;
       shadow(supply.x, supply.y + 3, 17, 6);
       ctx.save();
       ctx.translate(supply.x, supply.y - 12);
@@ -415,71 +274,53 @@ export function createRenderer(canvas, art, preferences = {motion: 'system', dam
       ctx.moveTo(0, -4);
       ctx.lineTo(0, 4);
       ctx.stroke();
-      ctx.font = 'bold 12px system-ui';
-      ctx.textAlign = 'center';
-      ctx.strokeStyle = '#17251c';
-      ctx.lineWidth = 4;
-      ctx.strokeText(label, 0, 35);
-      ctx.fillStyle = '#ffe2ae';
-      ctx.fillText(label, 0, 35);
       ctx.restore();
     }
     for (const remnant of game.remnants) {
       const age = remnant.boss && game.outcome === 'victory' ? game.endAge ?? 0 : remnant.age;
       const progress = Math.min(1, age / remnant.life);
-      if (actor && remnant.boss && art.motion.boss) {
+      if (remnant.boss) {
         ctx.globalAlpha = Math.min(1, (1 - progress) * 3) * .85;
         actor(ctx, 'boss', bossRemnantFrame({ ...remnant, age }, reduced.matches), remnant.x, remnant.y,
           { flip: remnant.flip, factor: remnant.size / BOSS.size });
         ctx.globalAlpha = 1; continue;
       }
-      if (actor && !remnant.boss && (remnant.type === 1 || remnant.type === 2)) {
-        ctx.globalAlpha = Math.min(1, (1 - progress) * 3) * .85;
+      // One bright frame at the killing blow, then a throw along its direction.
+      const flash = remnant.age < .05, slide = reduced.matches || remnant.angle === undefined ? 0 : 1 - (1 - progress) ** 2;
+      const x = slide * Math.cos(remnant.angle ?? 0) * 30, y = slide * Math.sin(remnant.angle ?? 0) * 18;
+      if (remnant.type === 1 || remnant.type === 2) {
+        ctx.globalAlpha = Math.min(1, (1 - progress) * 3) * .9;
         actor(ctx, remnant.type === 1 ? 'hound' : 'giant', remnantFrame(remnant, reduced.matches), remnant.x, remnant.y,
-          { flip: remnant.flip, factor: remnant.size / (remnant.type === 1 ? 72 : 86), pose: {
-            x: reduced.matches || remnant.angle === undefined ? 0 : Math.cos(remnant.angle) * 12 * progress,
-            y: reduced.matches || remnant.angle === undefined ? 0 : Math.sin(remnant.angle) * 8 * progress } });
-        ctx.globalAlpha = 1; continue;
+          { flip: remnant.flip, flash, factor: remnant.size / (remnant.type === 1 ? 72 : 86), pose: { x, y } });
+      } else {
+        ctx.globalAlpha = 1 - progress ** 2;
+        mushroom(ctx, 2, remnant.x, remnant.y, remnant.size, { flip: remnant.flip, flash, pose: {
+          x: x * 1.2, y: y * 1.2 - (reduced.matches ? 0 : Math.sin(progress * Math.PI) * 12),
+          sy: reduced.matches ? 1 : 1 - progress * .45, sx: reduced.matches ? 1 : 1 + progress * .2, tilt: reduced.matches ? 0 : progress * .4 * (remnant.flip ? -1 : 1)
+        } });
       }
-      ctx.globalAlpha = (1 - progress) * .72;
-      sprite(remnant.boss ? art.boss : art.enemies, 2, remnant.boss ? 0 : remnant.type, remnant.boss ? 2 : 3, remnant.x, remnant.y, remnant.size, remnant.flip, false, false, {
-        anchor: remnant.boss ? .95 : .89,
-        x: reduced.matches || remnant.boss || remnant.angle === undefined ? 0 : Math.cos(remnant.angle) * 22 * (1 - (1 - progress) ** 2),
-        y: reduced.matches || remnant.boss || remnant.angle === undefined ? 0 : Math.sin(remnant.angle) * 12 * progress - Math.sin(progress * Math.PI) * 9,
-        sy: reduced.matches ? 1 : 1 - progress * .45,
-        sx: reduced.matches ? 1 : 1 + progress * .13,
-        tilt: reduced.matches ? 0 : progress * .14
-      });
       ctx.globalAlpha = 1;
     }
-    const actors = [...game.enemies].sort((a, b) => a.y - b.y);
+    const actors = game.enemies.filter(a => visible(a)).sort((a, b) => a.y - b.y);
+    const distance = a => (a.x - p.x) ** 2 + (a.y - p.y) ** 2;
+    // Ordinary arrivals step out of the dark instead of appearing on the spot.
+    const arrival = a => a.bornAt === undefined || reduced.matches ? 1 : Math.min(1, Math.max(0, (game.time - a.bornAt) / .55));
     for (const a of actors) {
-      if (Math.abs(a.x - p.x) > viewW / 2 + 120 || Math.abs(a.y - p.y) > viewH / 2 + 150) continue;
-      const distanceSq = (a.x - p.x) ** 2 + (a.y - p.y) ** 2;
+      const distanceSq = distance(a);
+      ctx.globalAlpha = arrival(a);
       shadow(a.x, a.y + 2, a.radius * 1.15, a.radius * .43);
-      if (a.burn && a.burn.until > game.time) {
-        ctx.fillStyle='#ffad62';
-        for(const side of crowded && distanceSq > 160 ** 2 ? [0] : [-1,0,1]){ const lift=reduced.matches?0:Math.sin(game.time*8+side)*3; ctx.beginPath();ctx.moveTo(a.x-4+side*12,a.y-30);ctx.lineTo(a.x+side*12,a.y-44-lift);ctx.lineTo(a.x+4+side*12,a.y-30);ctx.fill(); }
-      }
       if (a.slowUntil > game.time) { ctx.strokeStyle='#afdfff';ctx.lineWidth=2;ctx.setLineDash([3,5]);ctx.beginPath();ctx.ellipse(a.x,a.y+2,a.radius+6,8,0,0,7);ctx.stroke();ctx.setLineDash([]); }
       if (a.boss) {
-        const pattern = a.pattern,
-          row = pattern ? 1 : 0;
-        const frame = pattern ? pattern.age < BOSS.windup * .5 ? 0 : pattern.age < BOSS.windup ? 1 : pattern.age < BOSS.windup + .45 ? 2 : 3 : Math.floor(game.time * 4) % 4;
+        const pattern = a.pattern;
         ctx.strokeStyle = a.enraged ? '#ed8979' : '#e9bd78aa';
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.ellipse(a.x, a.y, a.radius + 9, 19, 0, 0, Math.PI * 2);
         ctx.stroke();
         ctx.globalAlpha = a.entrance > 0 ? .45 + .55 * (1 - a.entrance / BOSS.entrance) : 1;
-        if (actor && art.motion.boss) actor(ctx, 'boss', bossFrame(a, game.time, reduced.matches), a.x, a.y,
+        actor(ctx, 'boss', bossFrame(a, game.time, reduced.matches), a.x, a.y,
           { flip: pattern ? Math.cos(pattern.angle) < 0 : a.x > p.x, flash: a.hit > 0, factor: a.size / BOSS.size });
-        else sprite(art.boss, frame, row, 2, a.x, a.y, a.size, pattern ? Math.cos(pattern.angle) < 0 : a.x > p.x, a.hit > 0, false, {
-          anchor: row ? .94 : .95,
-          edges: row ? [0, 443.5, 887, 1364, 1774] : undefined
-        });
         ctx.globalAlpha = 1;
-        drawMaterialHit(ctx, a, game.time, reduced.matches);
         continue;
       }
       const near = distanceSq < (a.radius + 53) ** 2;
@@ -492,36 +333,60 @@ export function createRenderer(canvas, art, preferences = {motion: 'system', dam
         ctx.stroke();
         ctx.setLineDash([]);
       }
-      const frame = a.hunt ? (a.hunt.age < huntRule(a).windup ? 0 : a.hunt.age < huntRule(a).windup + huntRule(a).duration ? 2 : 3) : a.slam ? a.slam.hit ? 2 : 0 : game.phase === 'ready' ? 0 : Math.floor(game.time * (a.type === 1 ? 9 : 5) + a.id) % 4;
-      const slamPose = enemyMotion(a, game.time, reduced.matches);
-      const authored = actor && (a.type === 1 || a.type === 2);
-      if (authored) actor(ctx, a.type === 1 ? 'hound' : 'giant', creatureFrame(a, game.time, reduced.matches), a.x, a.y,
-        { flip: a.hunt ? Math.cos(a.hunt.angle) < 0 : a.slam ? a.slam.x < a.x : a.x > p.x, flash: a.hit > 0,
+      const pose = { ...enemyMotion(a, game.time, reduced.matches), ...impactPose(a, game.time, reduced.matches) }, flash = a.hit > 0;
+      if (a.type === 1 || a.type === 2) actor(ctx, a.type === 1 ? 'hound' : 'giant', creatureFrame(a, game.time, reduced.matches), a.x, a.y,
+        { flip: a.hunt ? Math.cos(a.hunt.angle) < 0 : a.slam ? a.slam.x < a.x : a.x > p.x, flash,
           factor: a.size / (a.type === 1 ? 72 : 86), pose: impactPose(a, game.time, reduced.matches) });
-      else sprite(art.enemies, frame, a.type, 3, a.x, a.y, a.size, a.hunt ? Math.cos(a.hunt.angle) < 0 : a.x > p.x, a.hit > 0, false, { ...slamPose, ...impactPose(a, game.time, reduced.matches) });
-      drawMaterialHit(ctx, a, game.time, reduced.matches, !crowded || distanceSq < 160 ** 2);
-      if (!authored && a.type === 2 && a.slam && !a.slam.hit) {
-        const lift = reduced.matches ? 1 : Math.min(1,a.slam.age/(a.elite ? SLAM.windup : GIANT.windup));
-        ctx.lineCap='round';
-        for (const side of [-1,1]) {
-          ctx.beginPath();ctx.moveTo(a.x+side*15,a.y-26);ctx.lineTo(a.x+side*27,a.y-32-lift*16);ctx.lineTo(a.x+side*23,a.y-40-lift*22);
-          ctx.strokeStyle='#172c22';ctx.lineWidth=9;ctx.stroke();ctx.strokeStyle='#7d8150';ctx.lineWidth=5;ctx.stroke();
+      else mushroom(ctx, reduced.matches ? 0 : Math.floor(game.time * 5 + a.id) % 4, a.x, a.y, a.size, { flip: a.x > p.x, flash, pose });
+      ctx.globalAlpha = 1;
+    }
+    const sky = nightSky(game, game.endAge ?? 0);
+    gatherLight(game, sky, scenery, camera, { w: viewW, h: viewH });
+    // From here on, everything is either a light itself or something the player
+    // must read: it stays at full brightness above the night.
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    for (const prop of scenery) { const lamp = lampOf(prop); if (lamp) light.halo(ctx, lamp.x, lamp.y, 58, .62); }
+    if (!reduced.matches) drawFireflies(game, left, top, viewW, viewH);
+    for (const gem of game.gems) if (visible(gem, 30, 40)) gems.glow(ctx, gem, p, light, reduced.matches);
+    const fallen = game.remnants.filter(remnant => remnant.age < .16).length, share = Math.min(1, 3.2 / Math.max(1, fallen));
+    for (const remnant of game.remnants) if (visible(remnant)) drawKillSparks(ctx, remnant, light, reduced.matches, !crowded || distance(remnant) < 220 ** 2, share);
+    drawPickup(ctx, game, light, reduced.matches);
+    ctx.restore(); ctx.globalAlpha = 1;
+    for (const a of actors) {
+      const distanceSq = distance(a);
+      if (a.burn && a.burn.until > game.time) for (const side of crowded && distanceSq > 160 ** 2 ? [0] : [-1, 0, 1]) {
+        const lift = reduced.matches ? 0 : Math.sin(game.time * 8 + side) * 3, x = a.x + side * 11, y = a.y - 28, tall = 17 + lift - Math.abs(side) * 5;
+        for (const [color, size] of [['#f07a3d', 1], ['#ffd98a', .55]]) {
+          ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(x - 5 * size, y);
+          ctx.quadraticCurveTo(x - 6 * size, y - tall * .5 * size, x, y - tall * size); ctx.quadraticCurveTo(x + 6 * size, y - tall * .5 * size, x + 5 * size, y); ctx.fill();
         }
       }
+      drawMaterialHit(ctx, a, game.time, reduced.matches, a.boss || !crowded || distanceSq < 160 ** 2);
+      if (a.boss) continue;
+      const above = a.y - a.size * .69;
       if (a.elite || a.hp < a.maxHp * .9) {
-        const bar = a.elite ? 46 : 25;
-        ctx.fillStyle = '#16221bdd';
-        ctx.fillRect(a.x - bar / 2, a.y - a.size * .69, bar, 3);
-        ctx.fillStyle = a.elite ? '#e3ac61' : '#d9a487';
-        ctx.fillRect(a.x - bar / 2, a.y - a.size * .69, bar * Math.max(0, a.hp / a.maxHp), 3);
+        const bar = a.elite ? 52 : 26, tall = a.elite ? 5 : 3.5;
+        ctx.fillStyle = '#0b1319d9'; ctx.fillRect(a.x - bar / 2 - 1, above - 1, bar + 2, tall + 2);
+        ctx.fillStyle = a.elite ? '#f0b862' : '#e8937a'; ctx.fillRect(a.x - bar / 2, above, bar * Math.max(0, a.hp / a.maxHp), tall);
       }
-      if (a.elite) {
-        drawChampionCrest(ctx, a);
-        ctx.font = 'bold 9px system-ui';
-        ctx.textAlign = 'center';
-        ctx.fillStyle = '#ffd994';
-        ctx.fillText(a.champion ? a.name : '정예', a.x, a.y - a.size * .69 - 7);
+      if (a.elite) { drawChampionCrest(ctx, a); label(a.champion ? a.name : '정예', a.x, above - 8, '#ffdf9f', 12, 11); }
+    }
+    for (const event of game.encounters) {
+      if (!['available', 'active'].includes(event.state) || !visible(event)) continue;
+      const meta = ENCOUNTERS[event.kind], float = reduced.matches ? 0 : Math.sin(game.time * 2) * 4;
+      if (event.kind === 'altar') {
+        // The seal itself floats above the stones and stays lit from afar.
+        ctx.save(); ctx.globalCompositeOperation = 'lighter'; light.halo(ctx, event.x, event.y - 44 + float, 62, .85, true); ctx.restore();
+        for (const [color, w, h] of [['#0d3530', 15, 25], ['#8ff0cf', 12, 21], ['#eafff6', 4, 12]]) {
+          ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(event.x, event.y - 44 + float - h); ctx.lineTo(event.x + w, event.y - 44 + float);
+          ctx.lineTo(event.x, event.y - 44 + float + h); ctx.lineTo(event.x - w, event.y - 44 + float); ctx.fill();
+        }
       }
+      label(event.state === 'active' ? `${meta.name} · ${Math.ceil(meta.duration - event.progress)}초` : meta.name, event.x, event.y + meta.radius + 20, meta.color, 14);
+    }
+    for (const supply of game.supplies) {
+      const remaining = recoveryTimeLeft(supply);
+      label(`+${RECOVERY.amount}${remaining <= 10 ? ` · ${remaining}초` : ''}`, supply.x, supply.y + 24, '#ffe2ae', 14);
     }
     for (const shot of game.shots) drawProjectile(ctx, shot, reduced.matches, !!game.ranks.comet);
     for (const orb of orbitPositions(game)) {
@@ -653,16 +518,14 @@ export function createRenderer(canvas, art, preferences = {motion: 'system', dam
           drawWeaponMotif(ctx, 'lunar', 16); ctx.restore();
         }
       } else if (e.kind === 'damage' || e.kind === 'interrupt') {
-        ctx.font = 'bold 13px system-ui';
-        ctx.textAlign = 'center';
-        ctx.strokeStyle = '#182219';
-        ctx.lineWidth = 3;
-        ctx.strokeText(e.text, e.x, e.y - progress * 22);
-        ctx.fillStyle = e.tone;
-        ctx.fillText(e.text, e.x, e.y - progress * 22);
+        // Bigger blows print bigger, land with a short pop and drift apart.
+        const weight = e.kind === 'interrupt' ? 3 : Math.min(9, Math.sqrt(Math.max(0, Number(e.text) || 0)) * .7);
+        const pop = reduced.matches ? 1 : 1 + .45 * Math.max(0, 1 - e.age / .11);
+        ctx.globalAlpha = Math.min(1, (1 - progress) * 2.4);
+        label(e.text, e.x + (reduced.matches ? 0 : (noise(e.x, e.y) - .5) * 26 * progress), e.y - (1 - (1 - progress) ** 2) * 26, e.tone, (13 + weight) * pop, 12 + weight * .5);
       } else if (e.kind === 'pop') {
         for (let i = 0; i < 5; i++) {
-          const a = i * Math.PI * 2 / 5;
+          const a = i * Math.PI * 2 / 5 + .4;
           ctx.fillStyle = e.tone;
           ctx.fillRect(e.x + Math.cos(a) * progress * 25, e.y - 10 + Math.sin(a) * progress * 25, 3 * (1 - progress) + 1, 3 * (1 - progress) + 1);
         }
@@ -681,10 +544,7 @@ export function createRenderer(canvas, art, preferences = {motion: 'system', dam
         ctx.save(); ctx.rotate(Math.PI / 4 + i * Math.PI / 2);
         ctx.beginPath(); ctx.moveTo(reach * .5, -4); ctx.lineTo(reach, 0); ctx.lineTo(reach * .5, 4); ctx.closePath(); ctx.fill(); ctx.restore();
       }
-      ctx.font = 'bold 15px system-ui'; ctx.textAlign = 'center';
-      ctx.strokeStyle = '#17251c'; ctx.lineWidth = 4;
-      ctx.strokeText('정예 격파', 0, finish.labelY - finish.y);
-      ctx.fillStyle = '#ffe6b5'; ctx.fillText('정예 격파', 0, finish.labelY - finish.y);
+      label('정예 격파', 0, finish.labelY - finish.y, '#ffe6b5', 18, 15);
       ctx.restore();
     }
     const celebration = evolutionFrame(evolution, game.time, reduced.matches);
@@ -697,11 +557,11 @@ export function createRenderer(canvas, art, preferences = {motion: 'system', dam
         ctx.beginPath(); ctx.moveTo(r - length, 0); ctx.lineTo(r, -3); ctx.lineTo(r + length, 0); ctx.lineTo(r, 3); ctx.closePath(); ctx.stroke(); ctx.fill(); ctx.restore();
       }
       // A small banner above the actor, not a full-screen flash or danger circle.
-      ctx.font = 'bold 13px system-ui'; ctx.textAlign = 'center';
-      const label = `${celebration.name} · 진화`, labelWidth = ctx.measureText(label).width + 24;
+      ctx.font = lettering(15, 13); ctx.textAlign = 'center';
+      const title = `${celebration.name} · 진화`, labelWidth = ctx.measureText(title).width + 28;
       ctx.fillStyle = '#192a21ee'; ctx.fillRect(-labelWidth / 2, -87, labelWidth, 25);
       ctx.strokeStyle = celebration.color; ctx.lineWidth = 1; ctx.strokeRect(-labelWidth / 2, -87, labelWidth, 25);
-      ctx.fillStyle = '#f8e5be'; ctx.fillText(label, 0, -70); ctx.restore();
+      ctx.fillStyle = '#f8e5be'; ctx.fillText(title, 0, -69); ctx.restore();
     }
     // Six small marks communicate readiness independently of color, behind the actor.
     const ability = game.signature, abilityMeta = SIGNATURES[game.characterId];
@@ -722,11 +582,8 @@ export function createRenderer(canvas, art, preferences = {motion: 'system', dam
       const activated = game.time - ability.activatedAt;
       if (activated >= 0 && activated < .7) {
         ctx.globalAlpha = 1 - activated / .7;
-        ctx.font = 'bold 12px system-ui'; ctx.textAlign = 'center';
-        ctx.strokeStyle = '#14231c'; ctx.lineWidth = 4;
-        const label = game.characterId === 'ash' ? '결의 검격' : game.characterId === 'ember' ? '강화 불씨' : '보호막 +20';
-        const y = -96 - (reduced.matches ? 0 : activated * 12);
-        ctx.strokeText(label,0,y);ctx.fillStyle = abilityMeta.color;ctx.fillText(label,0,y);
+        label(game.characterId === 'ash' ? '결의 검격' : game.characterId === 'ember' ? '강화 불씨' : '보호막 +20',
+          0, -96 - (reduced.matches ? 0 : activated * 12), abilityMeta.color, 15, 13);
       }
       ctx.restore();
     }
@@ -796,10 +653,7 @@ export function createRenderer(canvas, art, preferences = {motion: 'system', dam
       ctx.stroke();
       ctx.fill();
       ctx.restore();
-      ctx.fillStyle = '#ffe1a8';
-      ctx.font = 'bold 11px system-ui';
-      ctx.textAlign = 'center';
-      ctx.fillText('회복', x, y + 21);
+      label('회복', x, y + 24, '#ffe1a8', 12);
     }
     if (game.recoveryFlash) {
       const flash = game.recoveryFlash,
@@ -810,18 +664,14 @@ export function createRenderer(canvas, art, preferences = {motion: 'system', dam
       ctx.beginPath();
       ctx.ellipse(p.x, p.y, 24 + progress * 18, 12 + progress * 9, 0, 0, Math.PI * 2);
       ctx.stroke();
-      ctx.font = 'bold 15px system-ui';
-      ctx.textAlign = 'center';
-      ctx.fillStyle = '#d9f4be';
-      ctx.fillText(`+${Math.round(flash.amount)}`, p.x, p.y - 92 - progress * 20);
+      label(`+${Math.round(flash.amount)}`, p.x, p.y - 92 - progress * 20, '#d9f4be', 18, 15);
       ctx.globalAlpha = 1;
     }
     ctx.restore();
-    ctx.drawImage(vignette, 0, 0, width, height);
     if (p.hp / p.maxHp < .3 && game.phase === 'playing') {
-      ctx.strokeStyle = '#d56e5860';
-      ctx.lineWidth = 8;
-      ctx.strokeRect(0, 0, width, height);
+      // Danger closes in from the edges; the middle stays clear to steer by.
+      ctx.globalAlpha = reduced.matches ? .6 : .5 + .15 * Math.sin(game.time * 5);
+      ctx.drawImage(dangerEdge, 0, 0, width, height); ctx.globalAlpha = 1;
     }
     return {
       scale,

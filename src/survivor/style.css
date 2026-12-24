@@ -1576,7 +1576,7 @@ button:focus-visible {
   }
 }
 .hero-art,.companion-art {
-  background-size: 400% var(--atlas-height,300%);
+  background-size: 100% 100%;
 }
 .hero-art {
   width: 180px;
@@ -1820,7 +1820,7 @@ button:focus-visible {
 .codex-card:hover { background: #304032; }
 .codex-art { display: flex; align-items: center; justify-content: center; width: 68px; height: 68px; color: var(--tone); }
 .codex-art svg { width: 40px; height: 40px; }
-.codex-portrait { display: block; background-repeat: no-repeat; background-position: 0 0; background-size: 400% var(--atlas-height); width: 62px; aspect-ratio: var(--portrait-ratio); }
+.codex-portrait { display: block; background-repeat: no-repeat; background-position: 0 0; background-size: 100% 100%; width: 62px; aspect-ratio: var(--portrait-ratio); }
 .codex-unknown { display: grid; place-items: center; color: #839a80; font-size: 32px; font-family: Georgia, serif; width: 52px; height: 58px; border: 1px solid #91a6802e; border-radius: 50% 50% 12px 12px; background: #1c3023; }
 .codex-state { font-size: 9px; color: #bccab5; margin-top: auto; }
 .codex-card.is-found .codex-state { color: #ebcb87; }

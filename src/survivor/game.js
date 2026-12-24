@@ -72,7 +72,7 @@ export const UPGRADE_META = {
     color: '#ffe3a1',
     max: 1,
     kind: '무기 진화',
-    description: '넓어진 검격 끝에서 관통하는 초승달 검기를 날립니다.'
+    description: '넓어진 검격 끝에서 관통하는 초승달 검기를 날려요.'
   },
   comet: {
     name: '잿불 혜성',
@@ -80,7 +80,7 @@ export const UPGRADE_META = {
     color: '#ffb48b',
     max: 1,
     kind: '무기 진화',
-    description: '적에게 닿은 불씨가 터져 주변 무리까지 휩씁니다.'
+    description: '적에게 닿은 불씨가 터져 주변 무리까지 휩쓸어요.'
   },
   lunar: {
     name: '월광 고리',
@@ -88,7 +88,7 @@ export const UPGRADE_META = {
     color: '#b6f1e4',
     max: 1,
     kind: '무기 진화',
-    description: '룬이 늘어나고 주기적인 파동으로 가까운 적을 밀어냅니다.'
+    description: '룬이 늘어나고 주기적인 파동으로 가까운 적을 밀어내요.'
   },
   sword: {
     name: '황동 검',
@@ -96,7 +96,7 @@ export const UPGRADE_META = {
     color: '#efbb70',
     max: 6,
     kind: '무기 강화',
-    description: '더 넓게 베고, 더 많은 적을 쓰러뜨립니다.'
+    description: '더 넓게 베고, 더 많은 적을 쓰러뜨려요.'
   },
   ember: {
     name: '추적 불씨',
@@ -104,7 +104,7 @@ export const UPGRADE_META = {
     color: '#ff9766',
     max: 5,
     kind: '자동 투사체',
-    description: '가까운 적에게 불씨를 날려 먼 거리도 공격합니다.'
+    description: '가까운 적에게 불씨를 날려 먼 거리도 공격해요.'
   },
   orbit: {
     name: '회전 룬',
@@ -112,7 +112,7 @@ export const UPGRADE_META = {
     color: '#79d4bf',
     max: 5,
     kind: '주변 방어',
-    description: '몸 주위를 도는 룬이 접근하는 적을 공격합니다.'
+    description: '몸 주위를 도는 룬이 접근하는 적을 공격해요.'
   },
   fleet: {
     name: '가벼운 발걸음',
@@ -120,7 +120,7 @@ export const UPGRADE_META = {
     color: '#b5d08b',
     max: 4,
     kind: '이동',
-    description: '무리 사이를 빠져나오고 경험치를 더 빨리 찾아갑니다.'
+    description: '무리 사이를 빠져나오고 경험치를 더 빨리 찾아가요.'
   },
   magnet: {
     name: '영혼의 손길',
@@ -128,7 +128,7 @@ export const UPGRADE_META = {
     color: '#89c6f1',
     max: 4,
     kind: '수집',
-    description: '더 멀리 있는 경험치를 끌어당깁니다.'
+    description: '더 멀리 있는 경험치를 끌어당겨요.'
   },
   vitality: {
     name: '숲의 심장',
@@ -136,7 +136,7 @@ export const UPGRADE_META = {
     color: '#e598a0',
     max: 4,
     kind: '생존',
-    description: '최대 체력을 늘리고 체력을 회복합니다.'
+    description: '최대 체력을 늘리고 체력을 회복해요.'
   },
   heal: {
     name: '생명의 숨결',
@@ -144,7 +144,7 @@ export const UPGRADE_META = {
     color: '#e598a0',
     max: Infinity,
     kind: '회복',
-    description: '지친 몸을 회복해 전투를 이어갑니다.'
+    description: '지친 몸을 회복해 전투를 이어가요.'
   }
 };
 const ENEMY = [{
@@ -199,6 +199,7 @@ export function createGame(seed = 1, characterId = 'ash', keepsake = 'none', exp
     weaponOfferCursor: 0,
     feedbackAt: {},
     combatImpact: null,
+    pickup: null,
     impactStop: 0,
     spores: [],
     nextSpore: 0,
@@ -429,6 +430,7 @@ function checkLevel(game) {
   game.xpNeed = xpForLevel(game.level);
   game.impactStop = 0;
   game.combatImpact = null;
+  game.pickup = null;
   game.phase = 'upgrade';
   game.choices = draftUpgrades(game);
   game.events.push('level');
@@ -517,7 +519,9 @@ export function spawnEnemy(game, type = 0, elite = false, position) {
     slam: null,
     hunt: null,
     huntClock: 1.5 + (game.id % 4) * .3,
-    attackClock: 2.2
+    attackClock: 2.2,
+    // Drawing reads this to fade ordinary arrivals in; the rules never do.
+    ...(position ? {} : { bornAt: game.time })
   };
   game.enemies.push(enemy);
   if (elite) game.events.push('elite');
@@ -648,7 +652,7 @@ function hitEnemy(game, enemy, damage, source, nx = 0, ny = 0, periodic = false,
       flip: enemy.x > game.player.x,
       age: 0,
       angle: !periodic && enemy.impact?.at === game.time && enemy.impact.source === source ? enemy.impact.angle : undefined,
-      life: enemy.boss ? .7 : enemy.type === 1 || enemy.type === 2 ? .42 : .26
+      life: enemy.boss ? .7 : .42
     });
     if (enemy.burn && enemy.burn.until > game.time && game.ranks.wildfire) {
       const spread = game.enemies.filter(e => e.hp > 0 && e !== enemy && (!e.burn || e.burn.until <= game.time) && Math.hypot(e.x - enemy.x, e.y - enemy.y) <= 90).sort((a, b) => Math.hypot(a.x - enemy.x, a.y - enemy.y) - Math.hypot(b.x - enemy.x, b.y - enemy.y)).slice(0, 2);
@@ -1330,6 +1334,7 @@ export function updateGame(game, dt, input = {
         if (charges) healPlayer(game, charges * 3, 'relic');
       }
       gem.collected = true;
+      game.pickup = { at: game.time, value: gem.value };
       game.events.push('xp');
     }
   }

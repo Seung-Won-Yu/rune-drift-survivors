@@ -38,11 +38,12 @@ try{
   assert.ok((await page.locator('.codex-detail').textContent()).includes('검 3 · 룬 1 · 정예 1'));
   await page.locator('[data-close-codex]').click();
   assert.equal(await page.locator('[data-keepsake="bookmark"]').isDisabled(),true);
+  await page.waitForFunction(()=>document.body.dataset.art==='ready');
   await page.getByRole('button',{name:'숲에 들어가기'}).click();
   await page.getByRole('button',{name:'일시정지',exact:true}).click();
   await page.getByRole('button',{name:'전투 계속하기'}).waitFor();
   assert.equal(await page.evaluate(()=>typeof window.__ASH_QA__),'undefined');
-  for(const name of ['hero-ash.png','hero-ember.png','hero-grove.png','enemies.png','ash-sovereign.png','forest-outpost-v1.webp','forest-ground-v1.webp','hero-ash-motion-v1.webp','hound-motion-v1.webp','giant-motion-v1.webp','hero-ember-motion-v1.webp','hero-grove-motion-v1.webp','ash-sovereign-motion-v1.webp'])assert.ok(assets.includes(name),name);
+  for(const name of ['companion-ash-v1.webp','mushroom-v1.webp','forest-props-v1.webp','forest-outpost-v1.webp','forest-ground-v1.webp','hero-ash-motion-v1.webp','hound-motion-v1.webp','giant-motion-v1.webp','hero-ember-motion-v1.webp','hero-grove-motion-v1.webp','ash-sovereign-motion-v1.webp'])assert.ok(assets.includes(name),name);
   await page.evaluate(()=>document.fonts.ready);
   assert.ok(await page.evaluate(()=>document.fonts.check('700 24px "Ash Interface"','잿빛의 숲')),'self-hosted Korean title face loaded');
   // Model an existing save at the bookmarked entry, then visit the new default.
@@ -61,7 +62,8 @@ try{
     assert.equal(await page.evaluate(()=>localStorage.getItem('ash-profile-v1')),saved,'entry must preserve saved progression and loadout');
     assert.equal(await page.evaluate(()=>typeof window.__ASH_QA__),'undefined');
     assert.equal(await page.evaluate(()=>typeof window.__RUNE_DRIFT_QA__),'undefined');
-    await page.getByRole('button',{name:'숲에 들어가기'}).click();
+    await page.waitForFunction(()=>document.body.dataset.art==='ready');
+  await page.getByRole('button',{name:'숲에 들어가기'}).click();
     await page.getByRole('button',{name:'일시정지',exact:true}).click();
     await page.getByRole('button',{name:'전투 계속하기'}).waitFor();
     assert.ok((await page.locator('#hero-name').textContent()).includes('불씨술사'));

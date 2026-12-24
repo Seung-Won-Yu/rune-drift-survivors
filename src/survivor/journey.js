@@ -7,7 +7,7 @@ export const KEEPSAKES = {
   bookmark: { name: '첫빛의 책갈피', change: '첫 60초 획득 경험치 +20%', hp: 0, speed: 0, magnet: 0, xpBonus: .2, xpSeconds: 60 }
 };
 export const CHALLENGES = [
-  { id: 'altar', name: '숲의 응답', description: '봉인 제단을 완료한 여정을 마치세요. 쓰러져도 기록됩니다.', target: 1, reward: 'seed' },
+  { id: 'altar', name: '숲의 응답', description: '봉인 제단을 완료한 여정을 마치세요. 쓰러져도 기록돼요.', target: 1, reward: 'seed' },
   { id: 'branches', name: '두 갈래의 기록', description: '서로 다른 전문화 2개를 여정 기록에 남기세요.', target: 2, reward: 'ribbon' },
   { id: 'sovereign', name: '왕관을 깨뜨린 자', description: '재의 군주를 한 번 격파하세요.', target: 1, reward: 'crown' },
   { id: 'collection', name: '첫 세 장의 기록', description: '서로 다른 전문화·진화·유물 3개를 발견하고 여정을 마치세요.', target: 3, reward: 'bookmark' }

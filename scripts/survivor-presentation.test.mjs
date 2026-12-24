@@ -539,3 +539,12 @@ test('weapon belt marks evolution readiness even when the weapon rank does not c
   assert.equal(weaponPresentation(g,'sword').ready,false);
   assert.equal(weaponPresentation(g,'sword').stageLabel,'진화');
 });
+
+test('the shipped interface fonts cover every Hangul syllable in the game copy', async () => {
+  const { readdirSync, readFileSync } = await import('node:fs');
+  const root = new URL('../', import.meta.url);
+  const covered = new Set(readFileSync(new URL('scripts/survivor-font-hangul.txt', root), 'utf8'));
+  const files = [...readdirSync(new URL('src/survivor/', root)).filter(name => name.endsWith('.js')).map(name => `src/survivor/${name}`), 'index.html', 'survivor/index.html'];
+  const missing = new Set(files.flatMap(file => [...readFileSync(new URL(file, root), 'utf8')].filter(c => c >= '\uac00' && c <= '\ud7a3' && !covered.has(c))));
+  assert.deepEqual([...missing], [], 'run scripts/build-survivor-font-extra.py after adding copy');
+});

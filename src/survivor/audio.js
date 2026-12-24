@@ -18,7 +18,7 @@ export function createAudio() {
   let context = null, noiseBuffer = null;
   const lastLane = new Map();
   const lastEvent = new Map();
-  let dangerUntil = 0;
+  let dangerUntil = 0, streak = 0, streakAt = -10;
   function unlock() {
     try {
       context ??= new (window.AudioContext || window.webkitAudioContext)();
@@ -64,14 +64,19 @@ export function createAudio() {
   function play(event, variant, evolved = false) {
     if (context?.state !== 'running') return;
     const now = context.currentTime;
-    const lane = IMPACTS.includes(event) ? 'impact' : IMPORTANT.includes(event) ? 'important' : 'background';
+    const lane = event === 'xp' ? 'pickup' : IMPACTS.includes(event) ? 'impact' : IMPORTANT.includes(event) ? 'important' : 'background';
     // A short foreground window separates being hit from dealing damage in a crowd.
     if (event !== 'hurt' && lane !== 'important' && now < dangerUntil) return;
-    const cooldown = lane === 'impact' ? .085 : ['xp', 'kill'].includes(event) ? .16 : .06;
+    const cooldown = lane === 'impact' ? .085 : event === 'xp' ? .055 : event === 'kill' ? .16 : .06;
     if ((event !== 'hurt' && now - (lastLane.get(lane) ?? -1) < (lane === 'impact' ? .085 : .045)) || now - (lastEvent.get(event) ?? -1) < cooldown) return;
     lastLane.set(lane, now);
     lastEvent.set(event, now);
-    if (event === 'hurt') {
+    if (event === 'xp') {
+      // Crystals gathered in one sweep climb a pentatonic scale, then reset.
+      streak = now - streakAt < .8 ? Math.min(12, streak + 1) : 0; streakAt = now;
+      const hz = 587 * 2 ** (([0, 2, 4, 7, 9][streak % 5] + 12 * Math.floor(streak / 5)) / 12);
+      note(hz, hz * 1.01, 'sine', now, .13, .017); note(hz * 2, hz * 2.02, 'sine', now + .012, .07, .006);
+    } else if (event === 'hurt') {
       dangerUntil = now + .18;
       transient(now, .075, .08, 950);
       note(145, 42, 'triangle', now, .2, .06);
@@ -95,7 +100,7 @@ export function createAudio() {
       transient(now, .075, .06, 850);
       note(440, 880, 'sine', now + .035, .18, .022);
     } else if (event === 'blade-impact') {
-      note(150, 48, 'triangle', now, .12, .045);
+      note(170, 42, 'triangle', now, .14, .06);
       note(1650, 520, 'sine', now, .045, .016);
       transient(now, .055, .075, 2100);
       if (evolved) note(2200, 1100, 'sine', now, .08, .012);
@@ -122,7 +127,6 @@ export function createAudio() {
       [1, 1.25, 1.5].forEach((ratio, i) => note(base * ratio, base * ratio, 'sine', now + i * .07, .2, .023));
     } else {
       const hz = {
-        xp: 760,
         kill: 230,
         choose: 880,
         hurt: 100,
@@ -134,7 +138,7 @@ export function createAudio() {
         'boss-charge': 75,
         'boss-thorns': 380
       }[event] ?? 300;
-      note(hz, event === 'xp' ? hz * 1.2 : hz * .55, event === 'hurt' ? 'triangle' : 'sine', now, event === 'hurt' ? .15 : .1, event === 'hurt' ? .045 : .02);
+      note(hz, hz * .55, event === 'hurt' ? 'triangle' : 'sine', now, event === 'hurt' ? .15 : .1, event === 'hurt' ? .045 : .02);
     }
   }
   // Existing tails are brief; suspend immediately when muting or leaving the page.

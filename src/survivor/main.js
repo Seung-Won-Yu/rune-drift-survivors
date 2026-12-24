@@ -24,9 +24,10 @@ import './choice-ui.css';
 import './journey-finish.css';
 import './branch-preview.css';
 import './app-shell.css';
+import './night.css';
 import { BOSS, bossAttackLabel } from './boss.js';
 import { createGame, startGame, updateGame, chooseUpgrade, draftUpgrades, canReroll, rerollUpgrades, pauseGame, resumeGame, spawnEnemy, spawnBoss, orbitPositions, UPGRADE_META, upgradeChange, upgradePattern, xpForLevel, canEvolve, weaponName, EVOLUTIONS, RUN_SECONDS, LIMITS } from './game.js';
-import { loadArt, createRenderer } from './render.js';
+import { loadArt, prepareArt, createRenderer } from './render.js';
 import { getCharacter, isUnlocked } from './characters.js';
 import { loadProfile, saveProfile, recordRun } from './profile.js';
 import { campScreen, resultDetails, formatTime, buildSummary, encounterRewardPreview, portrait } from './camp.js';
@@ -76,7 +77,7 @@ systemMotion.addEventListener('change', applyPreferences);
 let profile = loaded.profile,
   storageWarning = loaded.warning;
 function persist() {
-  if (loaded.canSave && !saveProfile(storage, profile)) storageWarning = '기록을 저장하지 못했습니다. 이 창을 닫기 전까지 기록과 해금이 유지됩니다.';
+  if (loaded.canSave && !saveProfile(storage, profile)) storageWarning = '기록을 저장하지 못했어요. 이 창을 닫기 전까지 기록과 해금이 유지돼요.';
 }
 let game = createGame(Date.now(), profile.selected, profile.keepsake, profile.experiment, runPreparation(profile)),
   renderer = null,
@@ -119,6 +120,8 @@ function restoreCamp() {
   if (scroller) scroller.scrollTop = campMemory.scroll[key] ?? 0;
 }
 let qaPilot = null;
+// The camp opens at once; the battlefield finishes arriving behind it.
+let artProgress = 0, departing = false;
 try {
   sound = localStorage.getItem('ash-sound') !== 'off';
 } catch {/* Private storage can be unavailable. */}
@@ -131,8 +134,8 @@ function resetInput() {
     y: 0,
     id: null
   };
-  $('touch').style.setProperty('--x', '0px');
-  $('touch').style.setProperty('--y', '0px');
+  for (const name of ['--x', '--y', '--pad-x', '--pad-y']) $('touch').style.setProperty(name, '0px');
+  $('touch').classList.remove('is-held');
 }
 function initAudio() {
   if (sound && !audio.unlock()) {
@@ -175,7 +178,18 @@ function showReceipt(receipt) {
   node.dataset.kind = receipt.kind;
   node.innerHTML = `<span class="receipt-art" aria-hidden="true">${collectionArt(receipt.art)}</span><span><small>${receipt.label}</small><strong>${receipt.name}</strong><span>${receipt.detail}</span></span>`;
 }
+function showDeparture() {
+  const button = $('start-game');
+  if (!button) return;
+  const waiting = departing && !renderer;
+  button.toggleAttribute('data-waiting', waiting);
+  button.setAttribute('aria-busy', String(waiting));
+  button.style.setProperty('--art', String(artProgress));
+  button.querySelector('.depart-label').textContent = waiting ? `숲길을 여는 중 ${Math.round(artProgress * 100)}%` : '숲에 들어가기';
+}
 function start() {
+  if (!renderer) { departing = true; initAudio(); showDeparture(); return; }
+  departing = false;
   earnedReceipt = null; rerollFeedback = false;
   $('reward-notice').hidden = true;
   $('reward-notice').textContent = '';
@@ -316,7 +330,7 @@ function bindPreferences(root = $('panel')) {
       preferences[key]=key==='motion' ? control.value : control.checked;
       saved=savePreferences(storage,preferences); applyPreferences();
     }
-    root.querySelector('[data-preference-status]').textContent=saved ? '설정을 기억했어요. 다음 여정에도 적용됩니다.' : '이 창에 적용했어요. 브라우저 저장은 사용할 수 없습니다.';
+    root.querySelector('[data-preference-status]').textContent=saved ? '설정을 기억했어요. 다음 여정에도 적용돼요.' : '이 창에 적용했어요. 브라우저 저장은 사용할 수 없어요.';
   };
 }
 function syncFullscreenControl() {
@@ -337,7 +351,7 @@ function bindAppTools() {
       else await document.documentElement.requestFullscreen();
     } catch {
       const status = $('panel').querySelector('[data-app-status]');
-      if (status) status.textContent = '이 브라우저에서 전체 화면을 열 수 없습니다.';
+      if (status) status.textContent = '이 브라우저에서 전체 화면을 열 수 없어요.';
     }
   };
   $('panel').querySelector('[data-app-settings]').onclick = event => {
@@ -346,7 +360,7 @@ function bindAppTools() {
     appDialog = document.createElement('dialog');
     appDialog.className = 'app-settings';
     appDialog.setAttribute('aria-labelledby', 'app-settings-title');
-    appDialog.innerHTML = `<header><div><p class="eyebrow">PREFERENCES</p><h2 id="app-settings-title">게임 설정</h2></div><button class="app-settings-close" aria-label="설정 닫기" autofocus>×</button></header>${preferenceControls(preferences, sound)}<p class="app-settings-hint">설정을 바꿔도 여정 기록은 그대로 유지됩니다.</p>`;
+    appDialog.innerHTML = `<header><div><p class="eyebrow">PREFERENCES</p><h2 id="app-settings-title">게임 설정</h2></div><button class="app-settings-close" aria-label="설정 닫기" autofocus>×</button></header>${preferenceControls(preferences, sound)}<p class="app-settings-hint">설정을 바꿔도 여정 기록은 그대로 유지돼요.</p>`;
     appDialog.querySelector('[data-preference-status]').textContent = '효과음과 화면 표현을 편하게 맞춰보세요.';
     document.body.append(appDialog);
     bindPreferences(appDialog);
@@ -553,7 +567,10 @@ function panel(html, compact = false) {
     if ($('overlay').hidden || game.phase === 'playing') return;
     // An early keyboard/tab action takes precedence over the default entry focus.
     if ($('panel').contains(document.activeElement)) return;
-    ($('panel').querySelector('#start-game, #restart-game, #resume-game') ?? $('panel').querySelector('[data-codex-filter][aria-pressed="true"]') ?? $('panel').querySelector('button:not(:disabled)'))?.focus({
+    const primary = $('panel').querySelector('#start-game, #restart-game, #resume-game');
+    // Enter works at once; the ring appears when the keyboard is actually used.
+    primary?.setAttribute('data-quiet-focus', '');
+    (primary ?? $('panel').querySelector('[data-codex-filter][aria-pressed="true"]') ?? $('panel').querySelector('button:not(:disabled)'))?.focus({
       preventScroll: true
     });
   });
@@ -565,10 +582,12 @@ function placeResultPlan() {
   const plan = $('panel').querySelector('.next-experiment');
   if (!plan) return;
   const focused = plan.contains(document.activeElement) ? document.activeElement : null;
-  if (resultLayout.matches) $('panel').querySelector('.result-summary').append(plan);
+  if (resultLayout.matches) $('panel').querySelector('.result-caption').append(plan);
   else $('panel').querySelector('.result-ledger .run-notes').before(plan);
   focused?.focus({preventScroll:true});
 }
+// A number never breaks away from the words it belongs to.
+const clauses = text => text.split(' · ').map((part, i, all) => `<span class="clause">${part}${i < all.length - 1 ? ' ·' : ''}</span>`).join(' ');
 function buildGuide() {
   return `<details class="build-guide"><summary>무기 진화 조건 보기</summary>${Object.entries(EVOLUTIONS).map(([key, recipe]) => `<div><strong>${UPGRADE_META[key].name}</strong><span>${game.ranks[key] ? '진화 완료' : recipe.requirement}</span></div>`).join('')}</details>`;
 }
@@ -578,7 +597,8 @@ function syncPhase() {
     game.endAt ??= performance.now();
     game.endAge = (performance.now() - game.endAt) / 1000;
     game.player.deathAge = game.endAge;
-    if (game.endAge < (game.outcome === 'victory' ? .7 : .6)) {
+    // A won night holds long enough for the light to come back.
+    if (game.endAge < (game.outcome === 'victory' ? 1.6 : .8)) {
       $('overlay').hidden = true;
       $('hud').inert = true;
       resetInput();
@@ -612,6 +632,7 @@ function syncPhase() {
     bindAppTools();
     $('panel').querySelector('[data-open-entry]')?.addEventListener('click',event=>openCodexEntry(event.currentTarget.dataset.openEntry));
     $('start-game')?.addEventListener('click', start);
+    showDeparture();
     $('panel').querySelector('[data-open-codex]')?.addEventListener('click', () => {
       codexDetailOpen = false;
       if (campView === 'codex') { lastPhase = null; syncPhase(); }
@@ -645,20 +666,20 @@ function syncPhase() {
     const upcomingBranch = game.choices.map(key=>specializationPreview(game,key)).find(path=>path && game.ranks[path.weapon] === 1);
     const previewBranches = choosingBranch ? game.choices.filter(key=>SPECIALIZATIONS[key]) : upcomingBranch?.branches;
     const previous = earnedReceipt?.game === game && earnedReceipt.pendingChoice ? earnedReceipt.receipt : null;
-    panel(`<div class="upgrade-top"><div class="decision-companion" aria-hidden="true">${portrait(game.characterId, true)}</div><div><p class="eyebrow">${getCharacter(game.characterId).name} · 성장의 갈림길</p><h1 id="panel-title">다음 힘을 선택하세요</h1><p class="panel-lead">하나의 힘을 골라 전투를 이어가세요.</p><p class="upgrade-health${lowHealth ? ' is-low' : ''}"><span>현재 체력</span><strong>${Math.ceil(game.player.hp)} / ${game.player.maxHp}</strong>${lowHealth ? `<small>${recoveryOffered ? '회복 선택 가능' : '체력 낮음'}</small>` : ''}</p></div><div class="level-medal"><small>LEVEL</small><b>${game.level}</b></div></div>${growthContext(game)}${previous ? `<div class="previous-choice" role="status" data-kind="${previous.kind}"><span class="receipt-art" aria-hidden="true">${collectionArt(previous.art)}</span><span><small>방금 선택</small><strong>${previous.name}</strong><span>${previous.detail}</span></span><span class="receipt-check" aria-hidden="true">✓</span></div>` : ''}${choosingBranch ? '<p class="upgrade-commitment">전문화는 무기마다 이번 판에 한 갈래만 선택합니다. 진화 후에도 유지됩니다.</p>' : ''}<p class="choice-instruction"><span>${game.choices.length}개의 선택 · 전투 일시정지</span><span class="choice-shortcuts">키보드 <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></span></p><div class="upgrade-grid">${game.choices.map((key, i) => {
+    panel(`<div class="upgrade-top"><div class="decision-companion" aria-hidden="true">${portrait(game.characterId, true)}</div><div><p class="eyebrow">${getCharacter(game.characterId).name} · 성장의 갈림길</p><h1 id="panel-title">어떤 힘을 키울까요?</h1><p class="panel-lead">하나의 힘을 골라 전투를 이어가세요.</p><p class="upgrade-health${lowHealth ? ' is-low' : ''}"><span>현재 체력</span><strong>${Math.ceil(game.player.hp)} / ${game.player.maxHp}</strong>${lowHealth ? `<small>${recoveryOffered ? '회복 선택 가능' : '체력 낮음'}</small>` : ''}</p></div><div class="level-medal"><small>레벨</small><b>${game.level}</b></div></div>${previous ? `<div class="previous-choice" role="status" data-kind="${previous.kind}"><span class="receipt-art" aria-hidden="true">${collectionArt(previous.art)}</span><span><small>방금 선택</small><strong>${previous.name}</strong><span>${previous.detail}</span></span><span class="receipt-check" aria-hidden="true">✓</span></div>` : ''}${choosingBranch ? '<p class="upgrade-commitment">전문화는 무기마다 이번 판에 한 갈래만 선택해요. 진화 후에도 유지돼요.</p>' : ''}<p class="choice-instruction"><span>${game.choices.length}개의 선택 · 전투 일시정지</span><span class="choice-shortcuts">키보드 <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></span></p><div class="upgrade-grid">${game.choices.map((key, i) => {
       const weapon = weaponPresentation(game, key), choice = growthChoice(game, key), path = specializationPreview(game,key);
       const comboHint=game.ranks[key]===0?landingComboHint(game,key):'';
       const pattern = upgradePattern(game,key), fullChange = upgradeChange(game,key);
       const numbers = pattern && fullChange.endsWith(` · ${pattern}`) ? fullChange.slice(0,-pattern.length-3) : fullChange;
-      const recipe = path ? `${path.requirement}<br>${path.names}` : upgradeRecipeHint(game,key);
+      const recipe = path ? `${path.requirement} <span>${path.names}</span>` : upgradeRecipeHint(game,key);
       const m = ['sword', 'ember', 'orbit'].includes(key) ? {
         ...UPGRADE_META[key],
         name: weapon.name,
         color: weapon.color,
         description: weapon.description
       } : UPGRADE_META[key];
-      return `<button class="upgrade-card${(key === game.experiment || goalRelevant(game, key)) ? ' is-experiment' : ''}${lowHealth && ['heal', 'vitality'].includes(key) ? ' is-recovery' : ''}" data-upgrade="${key}" data-choice-kind="${choice.kind}" data-growth="${["heal", "vitality"].includes(key) ? "recovery" : ["ember", "comet", "wildfire", "detonation"].includes(key) ? "flame" : ["orbit", "lunar", "bulwark", "horizon"].includes(key) ? "rune" : ["sword", "dawn", "sweep", "duelist", "might"].includes(key) ? "blade" : "support"}" data-weapon-art="${weapon?.art ?? key}" style="--tone:${m.color}">${(key === game.experiment || goalRelevant(game, key)) ? `<span class="experiment-badge">${goalChoiceLabel(game,key) || '이번 판의 목표'}</span>` : ''}<span class="choice-heading"><b>${pattern ? '공격 변화' : choice.label}</b><small>${choice.step}</small></span><span class="upgrade-icon">${collectionArt(weapon?.art ?? key) || icon(m.icon)}</span><strong>${m.name}</strong>${weapon?.branch ? `<span class="upgrade-path">${weapon.branchName} 유지</span>` : ''}<p>${key === 'comet' && game.ranks.wildfire ? '연소 전문화를 유지하며 불의 지속 피해를 강화합니다.' : m.description}</p><span class="upgrade-change"><small>${pattern ? '공격이 달라집니다' : '선택하면'}</small>${pattern ? `<span class="pattern-change" data-pattern-change>${pattern}</span><span class="pattern-stats">${numbers}</span>` : fullChange}${comboHint ? `<br><span data-combo-hint>${comboHint}</span>` : ''}</span>${recipe ? `<span class="recipe-link">${recipe}</span>` : ''}<span class="pick-label">${choice.action} <kbd>${i + 1}</kbd></span></button>`;
-    }).join('')}</div><div class="reroll-row"><button class="secondary" data-reroll ${canReroll(game) ? '' : 'disabled'}>성장 다시 뽑기 · ${game.rerolls}회 남음</button>${previewBranches?.length ? `<button class="secondary" data-preview-branches>${choosingBranch ? '전투법 비교' : `${UPGRADE_META[upcomingBranch.weapon].name} 전투법 보기`}</button>` : ''}<p role="status">${rerollFeedback ? '후보가 바뀌었습니다. ' : ''}${game.rerolls === 0 ? '이번 판의 기회를 모두 사용했어요' : '진화 후보는 유지됩니다.'}</p></div>`);
+      return `<button class="upgrade-card${(key === game.experiment || goalRelevant(game, key)) ? ' is-experiment' : ''}${lowHealth && ['heal', 'vitality'].includes(key) ? ' is-recovery' : ''}" data-upgrade="${key}" data-choice-kind="${choice.kind}" data-growth="${["heal", "vitality"].includes(key) ? "recovery" : ["ember", "comet", "wildfire", "detonation"].includes(key) ? "flame" : ["orbit", "lunar", "bulwark", "horizon"].includes(key) ? "rune" : ["sword", "dawn", "sweep", "duelist", "might"].includes(key) ? "blade" : "support"}" data-weapon-art="${weapon?.art ?? key}" style="--tone:${m.color}">${(key === game.experiment || goalRelevant(game, key)) ? `<span class="experiment-badge">${goalChoiceLabel(game,key) || '이번 판의 목표'}</span>` : ''}<span class="choice-heading"><b>${pattern ? '공격 변화' : choice.label}</b><small>${choice.step}</small></span><span class="upgrade-icon">${collectionArt(weapon?.art ?? key) || icon(m.icon)}</span><strong>${m.name}</strong>${weapon?.branch ? `<span class="upgrade-path">${weapon.branchName} 유지</span>` : ''}<p>${key === 'comet' && game.ranks.wildfire ? '연소 전문화를 유지하며 불의 지속 피해를 강화해요.' : m.description}</p><span class="upgrade-change"><small>${pattern ? '공격이 달라져요' : '선택하면'}</small>${pattern ? `<span class="pattern-change" data-pattern-change>${pattern}</span><span class="pattern-stats">${clauses(numbers)}</span>` : clauses(fullChange)}${comboHint ? `<br><span data-combo-hint>${comboHint}</span>` : ''}</span>${recipe ? `<span class="recipe-link">${recipe}</span>` : ''}<span class="pick-label">${choice.action} <kbd>${i + 1}</kbd></span></button>`;
+    }).join('')}</div>${growthContext(game)}<div class="reroll-row"><button class="secondary" data-reroll ${canReroll(game) ? '' : 'disabled'}>성장 다시 뽑기 · ${game.rerolls}회 남음</button>${previewBranches?.length ? `<button class="secondary" data-preview-branches>${choosingBranch ? '전투법 비교' : `${UPGRADE_META[upcomingBranch.weapon].name} 전투법 보기`}</button>` : ''}<p role="status">${rerollFeedback ? '후보가 바뀌었어요. ' : ''}${game.rerolls === 0 ? '이번 판의 기회를 모두 사용했어요' : '진화 후보는 유지돼요.'}</p></div>`);
     $('panel').querySelector('[data-preview-branches]')?.addEventListener('click',event=>{
       if(branchDialog?.open) return;
       const trigger=event.currentTarget;
@@ -677,21 +698,21 @@ function syncPhase() {
     };
     for (const button of document.querySelectorAll('[data-upgrade]')) button.onclick = () => choose(button.dataset.upgrade);
   } else if (game.phase === 'relic') {
-    panel(`<div class="upgrade-top relic-top"><div class="decision-companion" aria-hidden="true">${portrait(game.characterId, true)}</div><div><p class="eyebrow">${ENCOUNTERS[game.rewardFrom].name} 완료 · 숲이 남긴 선물</p><h1 id="panel-title">숲의 유물을 선택하세요</h1><p class="panel-lead">이번 판 내내 함께할 힘 하나를 고르세요.</p></div><span class="decision-earned" aria-hidden="true">${icon('star')}</span></div>${goalGuidanceMarkup(game)}<p class="choice-instruction"><span>하나를 획득 · 전투 일시정지</span><span class="choice-shortcuts">키보드 <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></span></p><div class="upgrade-grid">${game.relicChoices.map((key, i) => { const m = RELICS[key], context = relicContext(game, key); return `<button class="upgrade-card relic-card${goalRelevant(game, key) ? ' is-experiment' : ''}" data-relic="${key}" style="--tone:${m.color}">${goalRelevant(game, key) ? '<span class="experiment-badge">이번 판의 목표</span>' : ''}<small class="relic-fit is-${context.kind}">${context.label}</small><span class="upgrade-icon">${collectionArt(key) || icon(m.icon)}</span><strong>${m.name}</strong><p class="relic-decision">${context.detail}</p><span class="upgrade-change"><small>이번 여정의 효과</small>${relicEffect(game, key, true)}</span><span class="pick-label">이 유물 선택 <kbd>${i+1}</kbd></span></button>`; }).join('')}</div>`);
+    panel(`<div class="upgrade-top relic-top"><div class="decision-companion" aria-hidden="true">${portrait(game.characterId, true)}</div><div><p class="eyebrow">${ENCOUNTERS[game.rewardFrom].name} 완료 · 숲이 남긴 선물</p><h1 id="panel-title">어떤 유물을 가져갈까요?</h1><p class="panel-lead">이번 판 내내 함께할 힘 하나를 고르세요.</p></div><span class="decision-earned" aria-hidden="true">${icon('star')}</span></div>${goalGuidanceMarkup(game)}<p class="choice-instruction"><span>하나를 획득 · 전투 일시정지</span><span class="choice-shortcuts">키보드 <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></span></p><div class="upgrade-grid">${game.relicChoices.map((key, i) => { const m = RELICS[key], context = relicContext(game, key); return `<button class="upgrade-card relic-card${goalRelevant(game, key) ? ' is-experiment' : ''}" data-relic="${key}" style="--tone:${m.color}">${goalRelevant(game, key) ? '<span class="experiment-badge">이번 판의 목표</span>' : ''}<small class="relic-fit is-${context.kind}">${context.label}</small><span class="upgrade-icon">${collectionArt(key) || icon(m.icon)}</span><strong>${m.name}</strong><p class="relic-decision">${context.detail}</p><span class="upgrade-change"><small>이번 여정의 효과</small>${relicEffect(game, key, true)}</span><span class="pick-label">이 유물 선택 <kbd>${i+1}</kbd></span></button>`; }).join('')}</div>`);
     for (const button of document.querySelectorAll('[data-relic]')) button.onclick = () => choose(button.dataset.relic);
   } else if (game.phase === 'preview') {
     const event = game.encounters.find(event => event.kind === game.previewEncounter);
-    panel(`<p class="eyebrow">선택할 수 있는 보상</p><h1 id="panel-title">${ENCOUNTERS[event.kind].name}의 보상</h1><p class="panel-lead">${event.kind === 'altar' ? '원 안에서 총 10초 버티면 보상을 얻습니다. 범위 밖에서는 진행이 멈춥니다.' : '상자에 접근해 저주를 수락하면 18초간 일반 적의 이동 속도와 접촉 피해가 25% 증가합니다.'}</p><p class="encounter-deadline">${encounterDeadline(game, event)}</p>${encounterRewardPreview(game, event)}<div class="panel-actions"><button id="close-preview" class="primary">전장으로 돌아가기</button></div><p class="controls-note">살펴보는 동안 전투와 사건의 시간이 멈춥니다.</p>`);
+    panel(`<p class="eyebrow">선택할 수 있는 보상</p><h1 id="panel-title">${ENCOUNTERS[event.kind].name}의 보상</h1><p class="panel-lead">${event.kind === 'altar' ? '원 안에서 총 10초 버티면 보상을 얻어요. 범위 밖에서는 진행이 멈춰요.' : '상자에 접근해 저주를 수락하면 18초간 일반 적의 이동 속도와 접촉 피해가 25% 증가해요.'}</p><p class="encounter-deadline">${encounterDeadline(game, event)}</p>${encounterRewardPreview(game, event)}<div class="panel-actions"><button id="close-preview" class="primary">전장으로 돌아가기</button></div><p class="controls-note">살펴보는 동안 전투와 사건의 시간이 멈춰요.</p>`);
     $('close-preview').onclick = closePreview;
   } else if (game.phase === 'event') {
-    panel(`<p class="eyebrow">저주 상자의 계약</p><h1 id="panel-title">저주를 받아들이겠습니까?</h1><p class="panel-lead">18초 동안 일반 적의 이동 속도와 접촉 피해가 25% 증가합니다.</p><div class="curse-contract"><strong>살아남으면 아래 유물 중 하나 선택</strong><p>지금은 시간이 멈춰 있습니다. 도전을 수락한 뒤부터 저주가 시작됩니다.</p></div><p class="encounter-deadline">${encounterDeadline(game, nearbyChest(game))}</p>${encounterRewardPreview(game, nearbyChest(game))}<div class="panel-actions"><button id="accept-curse" class="primary">저주를 받아들인다</button><button id="close-chest" class="secondary">나중에 결정하기</button></div><button id="decline-curse" class="decline-contract">이번 판의 상자 포기</button>`);
+    panel(`<p class="eyebrow">저주 상자의 계약</p><h1 id="panel-title">저주를 받아들일까요?</h1><p class="panel-lead">18초 동안 일반 적의 이동 속도와 접촉 피해가 25% 증가해요.</p><div class="curse-contract"><strong>살아남으면 아래 유물 중 하나 선택</strong><p>지금은 시간이 멈춰 있어요. 도전을 수락한 뒤부터 저주가 시작돼요.</p></div><p class="encounter-deadline">${encounterDeadline(game, nearbyChest(game))}</p>${encounterRewardPreview(game, nearbyChest(game))}<div class="panel-actions"><button id="accept-curse" class="primary">저주 받아들이기</button><button id="close-chest" class="secondary">나중에 결정하기</button></div><button id="decline-curse" class="decline-contract">이번 판의 상자 포기</button>`);
     $('close-chest').onclick = leaveChest;
     for (const [id, accept] of [['accept-curse',true],['decline-curse',false]]) $(id).onclick = () => { if (chooseCurse(game,accept)) { resetInput(); lastPhase=null; syncPhase(); } };
   } else if (game.phase === 'paused') {
     panel(`<header class="pause-heading"><p class="eyebrow">여정의 쉼표</p><h1 id="panel-title">잠시 쉬어가세요</h1><p class="panel-lead">${formatTime(game.time)} 경과 · ${game.kills} 처치 · 레벨 ${game.level}</p></header>
       <div class="pause-tabs" role="tablist" aria-label="일시정지 메뉴">${[['equipment','장비와 효과'],['settings','화면·소리']].map(([id, label]) => `<button id="pause-tab-${id}" role="tab" data-pause-tab="${id}" aria-controls="pause-${id}" aria-selected="${pauseSection === id}" tabindex="${pauseSection === id ? 0 : -1}">${label}</button>`).join('')}</div>
       <div class="folio-body" tabindex="0" aria-label="여정 안내"><section id="pause-equipment" role="tabpanel" aria-labelledby="pause-tab-equipment" ${pauseSection === 'equipment' ? '' : 'hidden'}>${fieldLoadout(game)}<details class="run-notes"><summary>이번 판의 효과와 성장 기록</summary>${buildSummary(game)}${buildGuide()}</details></section><section id="pause-settings" role="tabpanel" aria-labelledby="pause-tab-settings" ${pauseSection === 'settings' ? '' : 'hidden'}>${preferenceControls(preferences,sound)}</section></div>
-      <div class="panel-actions"><button id="resume-game" class="primary">전투 계속하기</button></div><p class="controls-note">시간과 적의 움직임이 모두 정지되어 있습니다.</p>`, true);
+      <div class="panel-actions"><button id="resume-game" class="primary">전투 계속하기</button></div><p class="controls-note">시간과 적의 움직임이 모두 정지되어 있어요.</p>`, true);
     $('resume-game').onclick = resume;
     bindPauseTabs(); bindPreferences();
   } else if (game.phase === 'ended') {
@@ -705,10 +726,11 @@ function syncPhase() {
       persist();
     }
     const rewards = game.resultRewards ?? saved;
-    panel(`<div class="result-body" tabindex="0" aria-label="이번 여정의 결과" data-outcome="${game.outcome}"><section class="result-summary" aria-label="여정 요약"><p class="result-outcome">${win ? '군주 격파' : survived ? '생존 완료' : '여정 종료'}</p>
-      <header class="result-heading"><div><p class="eyebrow">${win ? '숲이 기억할 이름' : '다음 장을 향해'} · ${getCharacter(game.characterId).name}</p><h1 id="panel-title">${win ? '재의 군주를 쓰러뜨렸습니다' : survived ? '살아 돌아왔습니다' : '잠시 쓰러졌을 뿐'}</h1><p class="panel-lead">${win ? '숲의 왕관을 깨뜨린 여정이 기록되었습니다.' : survived ? '5분 생존 완료 · 다음에는 남은 군주를 쓰러뜨려 보세요.' : '전투의 성장은 초기화되어도, 발견과 해금은 남습니다.'}</p></div><div class="result-portrait" aria-hidden="true">${portrait(game.characterId, true)}</div></header>
-      <div class="result-stats"><div><small>생존 시간</small><strong>${formatTime(game.time)}</strong></div><div><small>처치</small><strong>${game.kills}</strong></div><div><small>도달 레벨</small><strong>${game.level}</strong></div></div>
-      </section><section class="result-ledger" aria-label="발견과 여정 기록">${resultDetails(game, profile, rewards.unlocked, storageWarning, rewards.challenges, rewards.discoveries, rewards.mastery)}<p class="result-best">${rewards.record ? '새로운 처치 기록! · ' : ''}최고 기록 ${profile.bestKills} 처치</p></section>
+    panel(`<div class="result-body" tabindex="0" aria-label="이번 여정의 결과" data-outcome="${game.outcome}"><section class="result-summary" aria-label="여정 요약"><img class="result-hero" src="${import.meta.env.BASE_URL}art/survivor/portrait-${game.characterId}-v1.webp" width="1024" height="1536" alt="" decoding="async">
+      <div class="result-caption"><p class="result-outcome">${win ? '군주 격파' : survived ? '생존 완료' : '여정 종료'} · ${getCharacter(game.characterId).name}</p>
+      <header class="result-heading"><h1 id="panel-title">${win ? '재의 군주를 쓰러뜨렸어요' : survived ? '끝까지 살아 돌아왔어요' : '잠시 쓰러졌을 뿐이에요'}</h1><p class="panel-lead">${win ? '숲에 다시 아침이 와요.' : survived ? '다음에는 남은 군주를 쓰러뜨려 보세요.' : '이번에 찾은 것은 모두 남아 있어요.'}</p></header>
+      <div class="result-stats"><div><small>생존 시간</small><strong>${formatTime(game.time)}</strong></div><div><small>처치${rewards.record ? ' <b>새 기록</b>' : ''}</small><strong>${game.kills.toLocaleString('ko-KR')}</strong></div><div><small>도달 레벨</small><strong>${game.level}</strong></div></div></div>
+      </section><section class="result-ledger" aria-label="발견과 여정 기록">${resultDetails(game, profile, rewards.unlocked, storageWarning, rewards.challenges, rewards.discoveries, rewards.mastery)}<p class="result-best">${rewards.record ? '새로운 처치 기록! · ' : ''}최고 기록 ${profile.bestKills.toLocaleString('ko-KR')} 처치</p></section>
     </div><div class="panel-actions"><button id="restart-game" class="primary" title="현재 선택한 동료와 출발 준비로 다시 시작">다시 숲으로 <span aria-hidden="true">→</span></button><button id="camp-game" class="secondary">출발 준비</button></div>`, true);
     $('panel').classList.add('is-result');
     placeResultPlan();
@@ -751,6 +773,15 @@ function syncPhase() {
   updateHud();
 }
 let beltKey = '';
+// One instruction at a time, in the order a first run needs them.
+function coachLine(firstSkill) {
+  const touch = matchMedia('(pointer:coarse)').matches;
+  if (firstSkill) return touch ? '고유기 충전 완료 · 오른쪽 버튼을 눌러 보세요' : '고유기 충전 완료 · 방향을 정하고 E를 누르세요';
+  if (game.time < 5) return touch ? '화면을 끌어 움직이세요 · 공격은 자동이에요' : 'WASD로 움직이세요 · 공격은 자동이에요';
+  if (game.time < 11) return '쓰러진 적이 남긴 파란 조각을 모으세요';
+  if (game.time < 16 && !game.burst.uses) return touch ? '둘러싸이면 돌파를 눌러 빠져나오세요' : '둘러싸이면 Space로 돌파하세요';
+  return '';
+}
 function updateHud() {
   const heroMark = document.querySelector('.hero-mark');
   if (heroMark.dataset.portrait !== game.characterId) {
@@ -820,6 +851,7 @@ function updateHud() {
   $('kills').textContent = game.kills;
   $('xp-label').textContent = `${game.xp >= game.xpNeed ? '성장 준비' : '다음 성장'} · LV ${game.level + 1}`;
   $('xp-text').textContent = `${Math.round(game.xp * 10) / 10} / ${game.xpNeed}`;
+  $('xp-bar').classList.toggle('is-fed', game.time - (game.pickup?.at ?? -1) < .22);
   $('xp-bar').firstElementChild.style.width = `${Math.min(100, game.xp / game.xpNeed * 100)}%`;
   $('xp-bar').setAttribute('aria-valuenow', String(Math.round(Math.min(100, game.xp / game.xpNeed * 100))));
   $('xp-bar').setAttribute('aria-valuetext', `${Math.round(game.xp * 10) / 10} / ${game.xpNeed} · 다음 레벨 ${game.level + 1}`);
@@ -832,11 +864,14 @@ function updateHud() {
   $('burst-state').textContent=remaining>0?`${remaining.toFixed(1)}초`:matchMedia('(pointer:coarse)').matches?'준비':'Space';
   burst.setAttribute('aria-label',ready?'돌파 · Space':`돌파 준비 중 · ${remaining.toFixed(1)}초`);
   const firstSkill=skillReady && game.signature.activations===0;
-  $('coach').textContent = firstSkill ? (matchMedia('(pointer:coarse)').matches ? '고유기 충전 완료 · 오른쪽 고유기 버튼으로 발동하세요' : '고유기 충전 완료 · 방향을 잡고 E로 발동하세요') : game.time < 5 ? (matchMedia('(pointer:coarse)').matches ? '왼쪽 스틱 이동 · 오른쪽 고유기와 돌파 · 기본 공격 자동' : 'WASD 이동 · E 고유기 · Space 돌파') : game.time < 12 ? '돌파한 곳 주변의 경험치가 모입니다' : `기본 공격 자동 · ${SIGNATURES[game.characterId].action}`;
-  $('coach').hidden = (game.time >= 14 && !firstSkill) || needsRecovery;
+  const lesson = coachLine(firstSkill), coach = $('coach');
+  if (lesson) coach.textContent = lesson;
+  coach.hidden = !lesson || needsRecovery;
   const guidance = evolutionGuidance(game);
   const trackedGoal = goalProgress(game);
-  $('evolution-hint').hidden = needsRecovery && game.phase === 'playing';
+  // A recipe is noise at 0:00. It appears once the run has met part of it.
+  const recipeStarted = guidance.kind !== 'progress' || guidance.progress.parts.some(part => part.done);
+  $('evolution-hint').hidden = needsRecovery && game.phase === 'playing' || !trackedGoal && !recipeStarted;
   $('evolution-hint').classList.toggle('is-ready', trackedGoal ? trackedGoal.state === 'complete' : guidance.kind === 'progress' && guidance.progress.ready);
   $('evolution-hint').textContent = trackedGoal ? `목표 · ${trackedGoal.text}` : guidance.hint;
   const loadout = weaponLoadout(game);
@@ -872,17 +907,18 @@ function tick(now) {
   }
   if (game.events.length) {
     const events = new Set(game.events);
-    if (events.has('event-ready')) notice('숲의 사건 발견 · 방향 안내를 따라가 보세요');else if (events.has('event-expired')) notice('미완료 사건이 사라졌습니다 · 다음 대결을 준비하세요');else if (events.has('curse')) notice('저주 시작 · 18초 동안 살아남으세요');else if (events.has('recovery-ready')) notice('숲의 열매가 열렸습니다 · 가까이 가면 체력 +25');else if (events.has('boss-arrival')) notice('재의 군주 출현 · 공격 예고를 보고 빈틈을 노리세요');else if (events.has('elite')) notice(`${game.enemies.find(e => e.champion && e.hp > 0)?.name ?? '정예'} 출현 · ${CHAMPIONS.find(c => c.id === game.enemies.find(e => e.champion && e.hp > 0)?.champion)?.tip ?? '처치하면 체력 회복'}`);
-    if (events.has('elite-break')) notice('정예 격파 · 체력 +15 · 주변 경험치가 모입니다');
-    else if (events.has('swarm-cleared')) notice('무리 돌파 · 경험치가 모입니다 · 다음 전투를 준비하세요');
-    else if (events.has('swarm-arrival') && !events.has('elite') && !events.has('boss-arrival')) notice(game.swarms.active?.marching ? '대열이 길을 가로막습니다 · 틈으로 피하거나 공격으로 뚫으세요' : '무리가 몰려옵니다 · 빈 쪽으로 피하거나 한꺼번에 베어내세요');
+    if (events.has('event-ready')) notice('숲의 사건 발견 · 방향 안내를 따라가 보세요');else if (events.has('event-expired')) notice('미완료 사건이 사라졌어요 · 다음 대결을 준비하세요');else if (events.has('curse')) notice('저주 시작 · 18초 동안 살아남으세요');else if (events.has('recovery-ready')) notice('숲의 열매가 열렸어요 · 가까이 가면 체력 +25');else if (events.has('boss-arrival')) notice('재의 군주 출현 · 공격 예고를 보고 빈틈을 노리세요');else if (events.has('elite')) notice(`${game.enemies.find(e => e.champion && e.hp > 0)?.name ?? '정예'} 출현 · ${CHAMPIONS.find(c => c.id === game.enemies.find(e => e.champion && e.hp > 0)?.champion)?.tip ?? '처치하면 체력 회복'}`);
+    if (events.has('elite-break')) notice('정예 격파 · 체력 +15 · 주변 경험치가 모여요');
+    else if (events.has('swarm-cleared')) notice('무리 돌파 · 경험치가 모여요 · 다음 전투를 준비하세요');
+    else if (events.has('swarm-arrival') && !events.has('elite') && !events.has('boss-arrival')) notice(game.swarms.active?.marching ? '대열이 길을 가로막아요 · 틈으로 피하거나 공격으로 뚫으세요' : '무리가 몰려와요 · 빈 쪽으로 피하거나 한꺼번에 베어내세요');
     if (events.has('learn-spore')) notice('버섯의 포자 · 점선 원이 차오르면 밖으로 이동하세요');
     else if (events.has('learn-hound')) notice('사냥개 준비 · 옆으로 피하거나 몸을 향해 돌파해 끊으세요');
     else if (events.has('learn-giant')) notice('거인 준비 · 원 밖으로 피하거나 몸을 향해 돌파해 끊으세요');
-    if (events.has('interrupt') && !events.has('boss-arrival') && !events.has('elite-break')) notice('공격 끊음 · 일반 적의 준비를 돌파로 끊었습니다');
+    if (events.has('interrupt') && !events.has('boss-arrival') && !events.has('elite-break')) notice('공격 끊음 · 일반 적의 준비를 돌파로 끊었어요');
     if (events.has('signature-blocked')) notice('고유기 충전 유지 · 투사체가 지나간 뒤 다시 발동하세요');
     if (events.has('relic-ready')) events.add('evolve');
     for (const event of selectAudioEvents(events)) tone(event);
+    if (events.has('xp')) tone('xp'); // Quiet, on its own lane, under the fight.
     game.events.length = 0;
   }
   syncPhase();
@@ -974,29 +1010,42 @@ $('weapons').onclick = event => {
   requestAnimationFrame(()=>{ const card=$('panel').querySelector(`[data-build-weapon="${button.dataset.inspectWeapon}"]`); card?.scrollIntoView({block:'nearest'}); card?.focus({preventScroll:true}); });
 };
 updateSound();
+addEventListener('keydown', () => $('panel').querySelector('[data-quiet-focus]')?.removeAttribute('data-quiet-focus'), true);
+// The pad rests at the lower left. A thumb landing anywhere else on the field
+// brings the pad to itself, so nobody has to look for it mid-fight.
 function moveStick(event) {
   if (event.pointerId !== stick.id) return;
-  const r = $('touch').getBoundingClientRect(),
-    dx = event.clientX - r.left - r.width / 2,
-    dy = event.clientY - r.top - r.height / 2,
-    d = Math.hypot(dx, dy),
-    limit = 34;
+  const dx = event.clientX - stick.ox, dy = event.clientY - stick.oy,
+    d = Math.hypot(dx, dy), limit = 34;
   stick.x = dx / Math.max(d, limit);
   stick.y = dy / Math.max(d, limit);
   $('touch').style.setProperty('--x', `${stick.x * limit}px`);
   $('touch').style.setProperty('--y', `${stick.y * limit}px`);
 }
-$('touch').addEventListener('pointerdown', event => {
+function holdStick(event, floating) {
   if (game.phase !== 'playing' || stick.id !== null) return;
   event.preventDefault();
+  const pad = $('touch'), rest = pad.getBoundingClientRect(),
+    x = rest.left + rest.width / 2, y = rest.top + rest.height / 2;
   stick.id = event.pointerId;
-  $('touch').setPointerCapture(event.pointerId);
+  stick.ox = floating ? event.clientX : x;
+  stick.oy = floating ? event.clientY : y;
+  pad.style.setProperty('--pad-x', `${stick.ox - x}px`);
+  pad.style.setProperty('--pad-y', `${stick.oy - y}px`);
+  pad.classList.add('is-held');
+  event.currentTarget.setPointerCapture(event.pointerId);
   moveStick(event);
+}
+$('touch').addEventListener('pointerdown', event => holdStick(event, false));
+$('world').addEventListener('pointerdown', event => {
+  if (event.pointerType !== 'mouse') holdStick(event, true);
 });
-$('touch').addEventListener('pointermove', moveStick);
-for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) $('touch').addEventListener(name, event => {
-  if (event.pointerId === stick.id) resetInput();
-});
+for (const surface of [$('touch'), $('world')]) {
+  surface.addEventListener('pointermove', moveStick);
+  for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) surface.addEventListener(name, event => {
+    if (event.pointerId === stick.id) resetInput();
+  });
+}
 if (import.meta.env.DEV && (visualPreview || new URLSearchParams(location.search).has('qa'))) {
   window.__ASH_QA__ = {
     async prepareRun(character, route, runSeed = 42, preparation = {}) {
@@ -1339,7 +1388,7 @@ if (import.meta.env.DEV && (visualPreview || new URLSearchParams(location.search
           // Layout fixture: simultaneous boss, accepted contract, damage and notice.
           game.player.hp = 25;
           game.encounters = [{kind:'altar',x:0,y:0,state:'completed',progress:10}, {kind:'chest',x:35,y:0,state:'active',progress:0}];
-          notice('재의 군주가 깨어났습니다');
+          notice('재의 군주가 깨어났어요');
           if (name === 'boss-hud-reward') { game.phase='upgrade'; game.choices=['sword','vitality','heal']; }
         }
         if (name === 'boss-thorns') boss.attackIndex = 1;
@@ -1525,16 +1574,10 @@ if (import.meta.env.DEV && (visualPreview || new URLSearchParams(location.search
     }
   };
 }
-loadArt(import.meta.env.BASE_URL, (loaded, total) => {
-  const progress = $('art-progress');
-  if (!progress) return;
-  progress.max = total;
-  progress.value = loaded;
-  $('art-progress-label').textContent = `여정 준비 ${loaded} / ${total}`;
-}).then(art => {
+function openBattlefield(art) {
   previewArt = art;
   renderer = createRenderer($('world'), art, preferences);
-  syncPhase();
+  document.body.dataset.art = 'ready';
   if (import.meta.env.DEV) {
     if (visualPreview) {
       window.__ASH_QA__.scenario(previewScene);
@@ -1546,9 +1589,26 @@ loadArt(import.meta.env.BASE_URL, (loaded, total) => {
       if (scene !== 'boss-practice') $('overlay').style.visibility = 'hidden';
     }
   }
-  requestAnimationFrame(tick);
-}).catch(error => {
-  panel(`<p class="eyebrow">잠시 길이 끊겼습니다</p><h1 id="panel-title">숲을 불러오지 못했습니다</h1><p class="panel-lead">이미지 연결을 확인한 뒤 다시 시도하세요.</p><div class="panel-actions"><button id="retry" class="primary">다시 불러오기</button></div>`, true);
-  $('retry').onclick = () => location.reload();
-  console.error(error);
-});
+  // A departure pressed early leaves by itself; nobody has to press twice.
+  if (departing && game.phase === 'ready' && campView === 'prepare') start();
+  else { departing = false; showDeparture(); }
+}
+function loadBattlefield() {
+  loadArt(import.meta.env.BASE_URL, (loaded, total) => { artProgress = loaded / total; showDeparture(); })
+    .then(prepareArt).then(openBattlefield).catch(error => {
+      document.body.dataset.art = 'failed';
+      panel(`<p class="eyebrow">잠시 길이 끊겼어요</p><h1 id="panel-title">숲을 불러오지 못했어요</h1><p class="panel-lead">인터넷 연결을 확인한 뒤 다시 시도해 주세요.</p><div class="panel-actions"><button id="retry" class="primary">다시 불러오기</button></div>`, true);
+      $('retry').onclick = () => location.reload();
+      console.error(error);
+    });
+}
+syncPhase();
+requestAnimationFrame(tick);
+// Let the camp painting, companion and lettering use the connection first.
+if (document.readyState === 'complete') loadBattlefield();
+else {
+  let begun = false;
+  const begin = () => { if (!begun) { begun = true; loadBattlefield(); } };
+  window.addEventListener('load', begin, { once: true });
+  setTimeout(begin, 4000);
+}
